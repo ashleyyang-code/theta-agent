@@ -1,0 +1,12 @@
+# Example only. Never edit ~/.cloudflared/config.yml in place.
+# 1. Back up the existing config: cp ~/.cloudflared/config.yml ~/.cloudflared/config.yml.bak-$(date +%F)
+# 2. Create a separate tunnel + credentials, then copy this file to a new name.
+# 3. Run: cloudflared tunnel --config ~/.cloudflared/theta-agent.yml run
+# The service binds 127.0.0.1:8787; the tunnel is the only way in.
+tunnel: THE-TUNNEL-UUID
+credentials-file: /Users/huilinzhu/.cloudflared/THE-TUNNEL-UUID.json
+
+ingress:
+  - hostname: theta-agent.example.com
+    service: http://127.0.0.1:8787
+  - service: http_status:404

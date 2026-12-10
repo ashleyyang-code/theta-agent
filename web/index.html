@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="en" data-cover="starry">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A page that listens, answers once, and keeps only what you allow.">
+<title>Theta space</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1430'/%3E%3Cpath d='M18 17h28v30H22a4 4 0 0 0-4 4z' fill='none' stroke='%23f7f2df' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M24 24h16M24 31h12' stroke='%23f7f2df' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" id="theme-color" content="#081024">
+<style>
+  :root {
+    --paper: #fbf7ec;
+    --paper-deep: #f3ecdd;
+    --ink: #27231c;
+    --muted: #655f53;
+    --line: #e2dac9;
+    --white: #fffdf8;
+    --shadow: 0 30px 60px -34px rgba(46, 35, 14, .48);
+    --radius: 16px;
+    color-scheme: light;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  html[data-cover="starry"] {
+    --cover-a: #0b1430; --cover-b: #223a78; --cover-ink: #f7f2df;
+    --accent: #3d53b8; --accent-strong: #30449c; --accent-soft: #e9edff; --accent-line: #c6d1fb;
+    --page-text: #f7f2e4; --page-muted: #c3cdeb; --page-line: rgba(247, 242, 228, .18);
+    --page-accent: #b6c5ff; --strip-bg: #050b1a;
+    --page-art:
+      radial-gradient(circle at 12% 16%, rgba(255, 255, 255, .72) 0 1px, transparent 1.8px),
+      radial-gradient(circle at 72% 10%, rgba(255, 232, 163, .7) 0 1.2px, transparent 2px),
+      radial-gradient(circle at 33% 42%, rgba(255, 255, 255, .5) 0 1px, transparent 1.7px),
+      radial-gradient(circle at 88% 36%, rgba(255, 255, 255, .58) 0 1px, transparent 1.7px),
+      radial-gradient(circle at 58% 64%, rgba(255, 255, 255, .45) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 8% 78%, rgba(255, 232, 163, .55) 0 1.1px, transparent 1.9px),
+      radial-gradient(circle at 82% 88%, rgba(207, 218, 255, .5) 0 1px, transparent 1.7px),
+      radial-gradient(1100px 620px at 50% -8%, rgba(79, 103, 207, .4), transparent 66%),
+      linear-gradient(180deg, #081024 0%, #16224a 100%);
+    --cover-art:
+      radial-gradient(circle at 12% 28%, rgba(255, 255, 255, .95) 0 1px, transparent 1.8px),
+      radial-gradient(circle at 31% 64%, rgba(255, 255, 255, .8) 0 1px, transparent 1.7px),
+      radial-gradient(circle at 47% 18%, rgba(255, 232, 163, .9) 0 1.2px, transparent 2px),
+      radial-gradient(circle at 66% 42%, rgba(255, 255, 255, .75) 0 1px, transparent 1.8px),
+      radial-gradient(120% 150% at 100% 0%, #35509b 0%, transparent 58%),
+      linear-gradient(135deg, var(--cover-a), var(--cover-b));
+  }
+
+  html[data-cover="moss"] {
+    --cover-a: #102d20; --cover-b: #2f5e40; --cover-ink: #f4f0dc;
+    --accent: #336546; --accent-strong: #285338; --accent-soft: #e8f2e6; --accent-line: #bcd9c4;
+    --page-text: #f4f0dc; --page-muted: #c1d5c1; --page-line: rgba(244, 240, 220, .18);
+    --page-accent: #b9dfb0; --strip-bg: #071a10;
+    --page-art:
+      radial-gradient(ellipse at 10% 12%, rgba(190, 226, 172, .14) 0 90px, transparent 92px),
+      radial-gradient(ellipse at 88% 22%, rgba(160, 210, 150, .12) 0 120px, transparent 122px),
+      radial-gradient(ellipse at 26% 58%, rgba(190, 226, 172, .1) 0 140px, transparent 142px),
+      radial-gradient(ellipse at 74% 78%, rgba(160, 210, 150, .12) 0 100px, transparent 102px),
+      radial-gradient(1100px 620px at 50% -8%, rgba(63, 122, 88, .42), transparent 66%),
+      linear-gradient(180deg, #0b2116 0%, #163a27 100%);
+    --cover-art:
+      radial-gradient(ellipse at 14% 28%, rgba(190, 226, 172, .4) 0 18px, transparent 19px),
+      radial-gradient(ellipse at 31% 76%, rgba(160, 210, 150, .32) 0 22px, transparent 23px),
+      radial-gradient(ellipse at 52% 20%, rgba(190, 226, 172, .28) 0 14px, transparent 15px),
+      radial-gradient(ellipse at 71% 58%, rgba(190, 226, 172, .32) 0 20px, transparent 21px),
+      radial-gradient(120% 150% at 100% 0%, #3c6d4c 0%, transparent 58%),
+      linear-gradient(135deg, var(--cover-a), var(--cover-b));
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--page-art);
+    background-attachment: fixed;
+    color: var(--page-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; }
+  button { color: inherit; }
+  svg { display: block; }
+  .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; left: 16px; top: -60px; z-index: 100;
+    padding: 10px 14px; border-radius: 8px; background: var(--white);
+    color: var(--ink); font-weight: 700; text-decoration: none;
+  }
+  .skip-link:focus { top: 12px; }
+  :where(button, textarea, input, a):focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 3px;
+  }
+
+  .safety-strip {
+    position: sticky; top: 0; z-index: 50; padding: 9px 18px;
+    background: var(--strip-bg); color: #f7f1e5; text-align: center;
+    font-size: .82rem; line-height: 1.4;
+  }
+  .safety-strip p { margin: 0; }
+  .safety-strip strong { color: #ffd98e; }
+
+  .shell { width: min(100% - 32px, 560px); margin: 0 auto; padding: 26px 0 54px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+  .brand-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+    background: var(--cover-art); color: var(--cover-ink); box-shadow: 0 10px 22px -12px rgba(20, 20, 20, .7);
+  }
+  .brand-mark svg { width: 24px; height: 24px; }
+  .eyebrow { margin: 0; font-size: .62rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--page-muted); }
+  .brand-name { margin: .16em 0 0; font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: 1.42rem; letter-spacing: -.02em; }
+  .machine-badge {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
+    border: 1px solid var(--page-line); border-radius: 999px; color: var(--page-muted);
+    font-size: .72rem; font-weight: 650; white-space: nowrap; background: rgba(255, 255, 255, .07);
+  }
+  .machine-badge svg { width: 14px; height: 14px; }
+
+  .space {
+    border: 1px solid rgba(80, 60, 30, .16); border-radius: 20px; background: var(--paper);
+    color: var(--ink); box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .7);
+    overflow: hidden;
+  }
+  .space-head {
+    position: relative; overflow: hidden; padding: 20px 22px; background: var(--cover-art);
+    color: var(--cover-ink);
+  }
+  .space-head::after {
+    content: ""; position: absolute; top: -70px; right: -30px; width: 190px; height: 190px;
+    border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%;
+  }
+  .space-head h1 { position: relative; z-index: 1; margin: 2px 0 0; font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.1; letter-spacing: -.02em; }
+  .space-head p { position: relative; z-index: 1; margin: 7px 0 0; font-size: .84rem; line-height: 1.5; opacity: .82; }
+  .space-body { padding: 22px; }
+
+  .view[hidden] { display: none; }
+  h2 { margin: 0 0 10px; font-family: ui-serif, Georgia, "Times New Roman", serif; font-size: 1.5rem; line-height: 1.14; letter-spacing: -.02em; }
+  h3 { margin: 0 0 8px; font-size: 1rem; letter-spacing: -.01em; }
+  p { margin: 0 0 12px; line-height: 1.55; }
+  .lede { color: var(--muted); font-size: .95rem; }
+  .small { color: var(--muted); font-size: .78rem; line-height: 1.5; }
+  .storage-line { padding: 11px 13px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); color: #36322a; font-size: .82rem; line-height: 1.5; }
+  .shared-line { margin-top: 12px; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+    padding: 10px 17px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--white); color: var(--ink); font-size: .84rem; font-weight: 750;
+    line-height: 1.1; cursor: pointer; transition: background .18s ease, border-color .18s ease, transform .18s ease, opacity .18s ease;
+  }
+  .btn:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn--solid { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .btn--solid:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .btn--danger { color: #8a3018; border-color: #e9c9bd; background: #fff7f3; }
+  .btn--danger:hover { background: #ffefe7; border-color: #d9a58f; }
+  .btn--small { min-height: 40px; padding: 8px 13px; font-size: .78rem; }
+  .link-btn { min-height: 44px; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font-size: .8rem; font-weight: 800; cursor: pointer; }
+  .link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  label { display: block; margin: 13px 0 5px; font-size: .78rem; font-weight: 750; }
+  input[type="text"], input[type="password"], textarea {
+    display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fffdf6; color: var(--ink); font-size: .95rem;
+  }
+  textarea { resize: vertical; line-height: 1.5; }
+  input::placeholder, textarea::placeholder { color: #8a8273; }
+  .field-error { margin: 5px 0 0; color: #8a3018; font-size: .76rem; font-weight: 700; }
+  .inline-note { margin: 6px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+  .check-row { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; font-size: .84rem; line-height: 1.45; }
+  .check-row input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--accent); }
+  .toggle-row {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+    padding: 12px 0; border-top: 1px dashed var(--line);
+  }
+  .toggle-row p { margin: 3px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+  .switch { position: relative; width: 48px; height: 30px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: #d9d2c2; transition: background .18s ease; pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .18s ease; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .form-foot .btn--solid { min-width: 150px; }
+  .recovery-code {
+    display: block; margin: 12px 0; padding: 14px 16px; border: 1px dashed var(--accent); border-radius: 12px;
+    background: var(--white); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.12rem; font-weight: 700; letter-spacing: .08em; user-select: all; word-break: break-word;
+  }
+
+  .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--paper-deep); margin-bottom: 16px; }
+  .tab { flex: 1; min-height: 44px; padding: 8px 6px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 800; cursor: pointer; }
+  .tab[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 4px 10px -7px rgba(20,20,20,.5); }
+
+  .skin-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .skin-row > span { color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .skin { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); font-size: .76rem; font-weight: 700; cursor: pointer; }
+  .skin[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .skin-dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .skin-dot--starry { background: linear-gradient(145deg, #0a1230, #1e3268); }
+  .skin-dot--moss { background: linear-gradient(145deg, #102d20, #2f5e40); }
+
+  .chat-log { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; }
+  .msg { max-width: 92%; padding: 10px 13px; border-radius: 14px; font-size: .92rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg--user { align-self: flex-end; border: 1px solid var(--accent-line); background: var(--accent-soft); color: #302c24; border-bottom-right-radius: 5px; }
+  .msg--assistant { align-self: flex-start; border: 1px solid var(--line); background: var(--white); color: var(--ink); border-bottom-left-radius: 5px; }
+  .msg[data-mode="crisis"] { border-color: #d8bfa8; background: #fff8ef; }
+  .chat-empty { color: var(--muted); font-size: .84rem; line-height: 1.55; margin: 4px 0 12px; }
+
+  .starters { margin: 0 0 12px; }
+  .starters[hidden] { display: none; }
+  .starters p { margin: 0 0 7px; color: var(--muted); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .starter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .starter { min-height: 44px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: #403b31; font-size: .75rem; font-weight: 700; cursor: pointer; }
+  .starter:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+  #starter-hint { margin: 8px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+
+  .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+  .composer textarea { min-height: 76px; max-height: 220px; }
+  .composer .btn { min-height: 48px; padding-inline: 20px; }
+  .status { min-height: 1.35em; margin: 10px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+  .status.is-error { color: #8a3018; font-weight: 650; }
+  .status.is-good { color: var(--accent-strong); font-weight: 650; }
+
+  .history-list { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
+  .day-group h3 { margin: 0 0 6px; color: var(--muted); font-size: .7rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+  .history-item { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .history-item:last-child { border-bottom: 0; }
+  .history-role { color: var(--muted); font-size: .7rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; margin-right: 6px; }
+  .history-empty { color: var(--muted); font-size: .88rem; line-height: 1.55; }
+  #soul-text { min-height: 220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; line-height: 1.55; }
+
+  .settings-block { padding: 4px 0 16px; border-bottom: 1px dashed var(--line); margin-bottom: 16px; }
+  .settings-block:last-child { border-bottom: 0; }
+  .settings-block h2 { font-size: 1.1rem; }
+  .settings-block .btn { margin-top: 8px; }
+
+  .site-footer { margin-top: 18px; color: var(--page-muted); font-size: .74rem; line-height: 1.55; }
+  .site-footer p { margin: 0 0 6px; }
+
+  @media (max-width: 420px) {
+    .shell { width: min(100% - 24px, 560px); padding-top: 18px; }
+    .space-body { padding: 18px; }
+    .space-head { padding: 17px 18px; }
+    .brand-name { font-size: 1.28rem; }
+    .machine-badge { display: none; }
+    .tabs { gap: 2px; }
+    .tab { font-size: .72rem; padding: 7px 4px; }
+    .composer { grid-template-columns: 1fr; }
+    .composer .btn { width: 100%; }
+    .msg { max-width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-book" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 20.5V5.5M8 7h8M8 10.8h6"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24">
+    <rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <path d="m5 12.5 4.2 4L19 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-star" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 2.4l2.95 6.02 6.64.95-4.8 4.68 1.14 6.61L12 17.54l-5.93 3.12 1.14-6.61-4.8-4.68 6.64-.95z"/>
+  </symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M20.5 3.5C10.9 3.5 4 8.3 4 16.1c0 1.7.5 3.2 1.3 4.4 1.1-5.7 4.5-9.1 9.3-10.8-3.7 2.7-6.2 5.9-7.1 10.6 2.1.5 4.2.2 6.2-1.1 4.9-3 6.8-8.1 6.8-15.7z"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M20.7 15.7A8.8 8.8 0 0 1 8.3 3.3 9.1 9.1 0 1 0 20.7 15.7z"/>
+  </symbol>
+  <symbol id="i-bloom" viewBox="0 0 24 24">
+    <g fill="currentColor">
+      <circle cx="12" cy="6" r="3.2"/>
+      <circle cx="17.2" cy="9.8" r="3.2"/>
+      <circle cx="15.2" cy="15.9" r="3.2"/>
+      <circle cx="8.8" cy="15.9" r="3.2"/>
+      <circle cx="6.8" cy="9.8" r="3.2"/>
+      <circle cx="12" cy="12" r="2.4"/>
+    </g>
+  </symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M7 18.2a4.1 4.1 0 0 1-.4-8.2A5.6 5.6 0 0 1 17 9.5a3.9 3.9 0 0 1 4 3.9 3.8 3.8 0 0 1-3.9 3.8z"/>
+  </symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>
+  </symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to the page</a>
+
+<div class="safety-strip" role="note">
+  <p><strong>Not therapy.</strong> If you feel overwhelmed, pause and talk to a trusted adult or counselor.</p>
+</div>
+
+<div class="shell">
+  <header class="brand">
+    <div class="brand-id">
+      <span class="brand-mark" aria-hidden="true"><svg><use href="#i-book"></use></svg></span>
+      <div>
+        <p class="eyebrow">Theta Research &middot; memory agent v2</p>
+        <p class="brand-name">Your space</p>
+      </div>
+    </div>
+    <p class="machine-badge"><svg aria-hidden="true"><use href="#i-lock"></use></svg> Runs on our machine</p>
+  </header>
+
+  <main class="space" id="main">
+    <div class="space-head">
+      <h1 id="space-title">A page that listens</h1>
+      <p id="space-sub">Say it once. Something answers. You decide what is kept.</p>
+    </div>
+    <div class="space-body">
+
+      <section class="view" id="view-welcome" aria-labelledby="welcome-h">
+        <h2 id="welcome-h">Say the thing you can't say to anyone.</h2>
+        <p class="lede">This page listens, answers, and keeps only what you allow.</p>
+        <p class="storage-line">Your words stay on a machine our team owns. You choose what is kept — and you can erase it anytime.</p>
+        <div class="actions">
+          <button class="btn btn--solid" type="button" id="go-signup">Create a space</button>
+          <button class="btn" type="button" id="go-login">Sign in</button>
+        </div>
+        <p class="shared-line">Saved to your space. Yours alone — unless someone else uses this computer.</p>
+      </section>
+
+      <section class="view" id="view-signup" aria-labelledby="signup-h" hidden>
+        <h2 id="signup-h">Create a space</h2>
+        <form id="signup-form" novalidate>
+          <label for="signup-username">Username</label>
+          <input id="signup-username" name="username" type="text" autocomplete="username" maxlength="24" placeholder="2–24 letters, numbers, - or _" required>
+          <label for="signup-passphrase">Passphrase</label>
+          <input id="signup-passphrase" name="passphrase" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required>
+          <p class="inline-note">No email, no phone. If you forget this, a recovery code is the only way back in.</p>
+          <div class="check-row">
+            <input id="signup-age" name="ageAttested" type="checkbox" required>
+            <label for="signup-age" style="margin:0">I am 13 or older.</label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <label for="signup-memory" style="margin:0">Keep a memory file</label>
+              <p>Let this space keep a short memory file about you, so it remembers what matters. You can read, edit, or erase it anytime.</p>
+            </div>
+            <span class="switch"><input id="signup-memory" type="checkbox" checked><span aria-hidden="true"></span></span>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <label for="signup-history" style="margin:0">Keep a history</label>
+              <p>Keep a history of your conversations on this machine. You can read, export, or erase it anytime.</p>
+            </div>
+            <span class="switch"><input id="signup-history" type="checkbox" checked><span aria-hidden="true"></span></span>
+          </div>
+          <p class="field-error" id="signup-error" role="alert" hidden></p>
+          <div class="form-foot">
+            <button class="btn btn--solid" type="submit" id="signup-submit">Create</button>
+            <button class="btn" type="button" data-back-welcome>Back</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-login" aria-labelledby="login-h" hidden>
+        <h2 id="login-h">Sign in</h2>
+        <form id="login-form" novalidate>
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" maxlength="24" required>
+          <label for="login-passphrase">Passphrase</label>
+          <input id="login-passphrase" name="passphrase" type="password" autocomplete="current-password" maxlength="128">
+          <details id="recovery-details">
+            <summary class="link-btn" style="display:list-item;margin-top:10px">Use a recovery code instead</summary>
+            <label for="login-recovery">Recovery code</label>
+            <input id="login-recovery" name="recoveryCode" type="text" autocomplete="one-time-code" maxlength="40" placeholder="xxxx-xxxx-xxxx-xxxx">
+          </details>
+          <p class="field-error" id="login-error" role="alert" hidden></p>
+          <div class="form-foot">
+            <button class="btn btn--solid" type="submit" id="login-submit">Sign in</button>
+            <button class="btn" type="button" data-back-welcome>Back</button>
+          </div>
+        </form>
+        <p class="shared-line">Saved to your space. Yours alone — unless someone else uses this computer.</p>
+      </section>
+
+      <section class="view" id="view-recovery" aria-labelledby="recovery-h" hidden>
+        <h2 id="recovery-h">Write this down.</h2>
+        <p class="lede">Write this down. If you forget your passphrase, this code is the only way back in.</p>
+        <code class="recovery-code" id="recovery-code"></code>
+        <p class="inline-note">If you forget both, this space cannot be recovered. That is the trade for asking no email.</p>
+        <div class="actions">
+          <button class="btn" type="button" id="download-recovery">Download .txt</button>
+          <button class="btn btn--solid" type="button" id="recovery-continue">Continue to my space</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-chat" aria-labelledby="chat-h" hidden>
+        <div class="tabs" role="group" aria-label="Space sections">
+          <button class="tab" type="button" data-tab="chat" aria-pressed="true">Talk</button>
+          <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
+          <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
+        </div>
+        <h2 id="chat-h" class="sr-only">Talk</h2>
+        <div class="skin-row" role="group" aria-label="Space skin">
+          <span>Skin</span>
+          <button class="skin" type="button" data-skin="starry" aria-pressed="true"><span class="skin-dot skin-dot--starry" aria-hidden="true"></span>Starry Desk</button>
+          <button class="skin" type="button" data-skin="moss" aria-pressed="false"><span class="skin-dot skin-dot--moss" aria-hidden="true"></span>Moss Garden</button>
+        </div>
+        <div class="chat-log" id="chat-log" aria-live="polite" aria-relevant="additions"></div>
+        <div class="chat-empty" id="chat-empty">Nothing here yet. You can start anywhere.</div>
+        <div class="starters" id="starters">
+          <p>Don't know where to start?</p>
+          <div class="starter-chips">
+            <button class="starter" type="button" data-starter="Draw something sitting next to you. Freehand, no planning, no fixing.">Still life, no rules</button>
+            <button class="starter" type="button" data-starter="Draw something you already love, and add one detail that feels like you.">Draw your own spark</button>
+            <button class="starter" type="button" data-starter="Pick a song you already love and listen once with no other task.">A favorite on repeat</button>
+            <button class="starter" type="button" data-starter="Sing or hum a favorite song you already know, just for yourself.">Sing the one you know</button>
+          </div>
+          <p id="starter-hint" hidden></p>
+        </div>
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="message">What do you want to say?</label>
+          <textarea id="message" maxlength="1000" rows="2" placeholder="What do you want to say?"></textarea>
+          <button class="btn btn--solid" type="submit" id="send">Send</button>
+        </form>
+        <p class="status" id="chat-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="view" id="view-history" aria-labelledby="history-h" hidden>
+        <div class="tabs" role="group" aria-label="Space sections">
+          <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
+          <button class="tab" type="button" data-tab="history" aria-pressed="true">History</button>
+          <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
+          <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
+        </div>
+        <h2 id="history-h">History</h2>
+        <div class="history-list" id="history-list"></div>
+        <p class="history-empty" id="no-history">Nothing kept yet.</p>
+        <div class="actions">
+          <button class="btn" type="button" id="load-older" hidden>Load older</button>
+        </div>
+        <p class="status" id="history-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="view" id="view-soul" aria-labelledby="soul-h" hidden>
+        <div class="tabs" role="group" aria-label="Space sections">
+          <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
+          <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="soul" aria-pressed="true">Memory</button>
+          <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
+        </div>
+        <h2 id="soul-h">Your memory file</h2>
+        <div class="toggle-row" style="border-top:0;padding-top:0">
+          <div>
+            <label for="soul-memory" style="margin:0">Keep a memory file</label>
+            <p>Let this space keep a short memory file about you. You can read, edit, or erase it anytime.</p>
+          </div>
+          <span class="switch"><input id="soul-memory" type="checkbox"><span aria-hidden="true"></span></span>
+        </div>
+        <p class="inline-note" id="soul-empty" hidden>No memory file yet.</p>
+        <label for="soul-text">Edit the file</label>
+        <textarea id="soul-text" spellcheck="false"></textarea>
+        <p class="status" id="soul-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button class="btn btn--solid" type="button" id="soul-save">Save</button>
+          <button class="btn btn--danger" type="button" id="soul-forget">Forget everything</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings" aria-labelledby="settings-h" hidden>
+        <div class="tabs" role="group" aria-label="Space sections">
+          <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
+          <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
+          <button class="tab" type="button" data-tab="settings" aria-pressed="true">Settings</button>
+        </div>
+        <h2 id="settings-h">Settings</h2>
+        <div class="settings-block">
+          <div class="toggle-row" style="border-top:0;padding-top:0">
+            <div>
+              <label for="settings-memory" style="margin:0">Keep a memory file</label>
+              <p>Let this space keep a short memory file about you. You can read, edit, or erase it anytime.</p>
+            </div>
+            <span class="switch"><input id="settings-memory" type="checkbox"><span aria-hidden="true"></span></span>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <label for="settings-history" style="margin:0">Keep a history</label>
+              <p>Keep a history of your conversations on this machine. You can read, export, or erase it anytime.</p>
+            </div>
+            <span class="switch"><input id="settings-history" type="checkbox"><span aria-hidden="true"></span></span>
+          </div>
+          <p class="status" id="settings-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="settings-block">
+          <h2>What this space kept</h2>
+          <p class="small">Export one file with your memory and history.</p>
+          <button class="btn" type="button" id="export-all">Export everything</button>
+        </div>
+        <div class="settings-block">
+          <h2>Erase</h2>
+          <p class="small">Delete every stored message? This cannot be undone.</p>
+          <button class="btn btn--danger" type="button" id="delete-history">Delete history</button>
+        </div>
+        <div class="settings-block">
+          <h2>Delete this space</h2>
+          <p class="small">This deletes your space, memory, and history. Type your passphrase to confirm.</p>
+          <label for="delete-passphrase">Passphrase</label>
+          <input id="delete-passphrase" type="password" autocomplete="current-password" maxlength="128">
+          <p class="field-error" id="delete-error" role="alert" hidden></p>
+          <button class="btn btn--danger" type="button" id="delete-space">Delete this space</button>
+        </div>
+        <div class="settings-block">
+          <p class="storage-line">Your words stay on a machine our team owns. You choose what is kept — and you can erase it anytime.</p>
+          <p class="shared-line">Saved to your space. Yours alone — unless someone else uses this computer.</p>
+          <button class="btn" type="button" id="sign-out">Sign out</button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Not therapy, diagnosis, or crisis help. A fixed line and a human referral handle the hardest messages before any model is called.</p>
+    <p>No third-party scripts, fonts, or analytics. The skin is stored on this device; the space lives on the team's machine.</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SKIN_KEY = "theta-space-v1";
+  var SKIN_NAMES = { starry: "Starry Desk", moss: "Moss Garden" };
+  var state = {
+    user: null,
+    messages: [],
+    sending: false,
+    skin: "starry",
+    recoveryCode: null,
+    recoveryUser: null,
+    historyHasMore: false,
+    historyOldest: null,
+    historyLoaded: false
+  };
+
+  var views = ["welcome", "signup", "login", "recovery", "chat", "history", "soul", "settings"];
+
+  function $(id) { return document.getElementById(id); }
+
+  function readSkin() {
+    try {
+      var value = window.localStorage.getItem(SKIN_KEY);
+      return SKIN_NAMES[value] ? value : "starry";
+    } catch (error) {
+      return "starry";
+    }
+  }
+
+  function applySkin(id) {
+    if (!SKIN_NAMES[id]) id = "starry";
+    state.skin = id;
+    document.documentElement.setAttribute("data-cover", id);
+    var theme = $("theme-color");
+    if (theme) theme.setAttribute("content", id === "moss" ? "#0b2116" : "#081024");
+    document.querySelectorAll("[data-skin]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-skin") === id));
+    });
+    try { window.localStorage.setItem(SKIN_KEY, id); } catch (error) { /* window only */ }
+  }
+
+  function showView(name) {
+    views.forEach(function (view) {
+      var node = $("view-" + view);
+      if (node) node.hidden = view !== name;
+    });
+    var chat = name === "chat" || name === "history" || name === "soul" || name === "settings";
+    if (chat) {
+      document.querySelectorAll(".tab").forEach(function (tab) {
+        tab.setAttribute("aria-pressed", String(tab.getAttribute("data-tab") === name));
+      });
+    }
+    var title = $("space-title");
+    var sub = $("space-sub");
+    if (name === "welcome" || name === "signup" || name === "login" || name === "recovery") {
+      title.textContent = "A page that listens";
+      sub.textContent = "Say it once. Something answers. You decide what is kept.";
+    } else if (name === "chat") {
+      title.textContent = state.user ? state.user.username : "Your space";
+      sub.textContent = "Say it once. Something answers. You decide what is kept.";
+    } else if (name === "history") {
+      title.textContent = "History";
+      sub.textContent = "Everything this space kept, newest first.";
+    } else if (name === "soul") {
+      title.textContent = "Memory";
+      sub.textContent = "A short file you can read, edit, or erase.";
+    } else {
+      title.textContent = "Settings";
+      sub.textContent = "What is kept, what is exported, what is erased.";
+    }
+    if (name === "chat") {
+      window.setTimeout(function () { var input = $("message"); if (input) input.focus(); }, 30);
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  async function api(path, options) {
+    var opts = options || {};
+    var headers = Object.assign({}, opts.headers || {});
+    var method = (opts.method || "GET").toUpperCase();
+    var body = opts.body;
+    if (method !== "GET" && method !== "HEAD" && body === undefined) body = "{}";
+    if (body !== undefined && typeof body !== "string") {
+      headers["content-type"] = "application/json";
+      body = JSON.stringify(body);
+    } else if (method !== "GET" && method !== "HEAD" && !headers["content-type"]) {
+      headers["content-type"] = "application/json";
+    }
+    var response = await fetch(path, {
+      method: method,
+      headers: headers,
+      body: body,
+      credentials: "same-origin"
+    });
+    var data = null;
+    var type = response.headers.get("content-type") || "";
+    if (type.indexOf("application/json") !== -1) {
+      try { data = await response.json(); } catch (error) { data = null; }
+    } else if (response.status !== 204) {
+      try { data = await response.text(); } catch (error) { data = null; }
+    }
+    return { ok: response.ok, status: response.status, data: data, response: response };
+  }
+
+  function setStatus(node, message, tone) {
+    node.textContent = message || "";
+    node.classList.remove("is-error", "is-good");
+    if (tone) node.classList.add("is-" + tone);
+  }
+
+  function signedOut() {
+    state.user = null;
+    state.messages = [];
+    state.sending = false;
+    state.historyLoaded = false;
+    state.recoveryCode = null;
+    state.recoveryUser = null;
+    showView("welcome");
+  }
+
+  function renderChat() {
+    var log = $("chat-log");
+    log.textContent = "";
+    state.messages.forEach(function (message) {
+      var bubble = document.createElement("div");
+      bubble.className = "msg msg--" + message.role;
+      if (message.mode) bubble.setAttribute("data-mode", message.mode);
+      bubble.textContent = message.text;
+      log.appendChild(bubble);
+    });
+    var empty = $("chat-empty");
+    if (empty) empty.hidden = state.messages.length > 0;
+    var starters = $("starters");
+    if (starters) starters.hidden = state.messages.length > 0;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function scrollChat() {
+    var log = $("chat-log");
+    var last = log ? log.lastElementChild : null;
+    if (last && last.scrollIntoView) last.scrollIntoView({ block: "nearest" });
+  }
+
+  async function loadChatHistory() {
+    if (!state.user || !state.user.historyOn) {
+      state.messages = [];
+      renderChat();
+      return;
+    }
+    var result = await api("/api/history?limit=12");
+    if (result.status === 401) { signedOut(); return; }
+    if (result.ok && result.data && Array.isArray(result.data.messages)) {
+      state.messages = result.data.messages.slice().reverse().map(function (message) {
+        return { role: message.role, text: message.content, id: message.id, createdAt: message.createdAt };
+      });
+    } else {
+      state.messages = [];
+    }
+    renderChat();
+  }
+
+  async function enterChat() {
+    if (!state.user) { showView("welcome"); return; }
+    showView("chat");
+    await loadChatHistory();
+    if (state.messages.length === 0) {
+      state.messages = [];
+      renderChat();
+    }
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    if (state.sending || !state.user) return;
+    var input = $("message");
+    var text = input.value.trim();
+    if (!text) return;
+
+    state.sending = true;
+    $("send").disabled = true;
+    $("send").textContent = "\u2026";
+    setStatus($("chat-status"), "");
+
+    var optimistic = { role: "user", text: text };
+    state.messages.push(optimistic);
+    input.value = "";
+    renderChat();
+    scrollChat();
+
+    var turns = state.messages.slice(-12).map(function (message) {
+      return { role: message.role, text: message.text };
+    });
+
+    try {
+      var result = await api("/api/chat", { method: "POST", body: { turns: turns } });
+      if (result.status === 401) { signedOut(); return; }
+      if (!result.ok) {
+        state.messages.pop();
+        input.value = text;
+        renderChat();
+        setStatus($("chat-status"), "Something went quiet. Your words are still here.", "error");
+        return;
+      }
+      var data = result.data || {};
+      if (data.mode === "busy") {
+        state.messages.pop();
+        input.value = text;
+        renderChat();
+        setStatus($("chat-status"), data.reply || "One at a time. Try again in a moment.", null);
+        return;
+      }
+      state.messages.push({ role: "assistant", text: data.reply || "", mode: data.mode });
+      renderChat();
+      scrollChat();
+      if (data.mode === "closed") {
+        setStatus($("chat-status"), "The page is resting right now.", null);
+      }
+    } catch (error) {
+      state.messages.pop();
+      input.value = text;
+      renderChat();
+      setStatus($("chat-status"), "Something went quiet. Your words are still here.", "error");
+    } finally {
+      state.sending = false;
+      $("send").disabled = false;
+      $("send").textContent = "Send";
+    }
+  }
+
+  function dayLabel(iso) {
+    var date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "Earlier";
+    return date.toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function renderHistory(messages) {
+    var list = $("history-list");
+    list.textContent = "";
+    var groups = [];
+    var current = null;
+    messages.forEach(function (message) {
+      var label = dayLabel(message.createdAt);
+      if (!current || current.label !== label) {
+        current = { label: label, items: [] };
+        groups.push(current);
+      }
+      current.items.push(message);
+    });
+    groups.forEach(function (group) {
+      var section = document.createElement("section");
+      section.className = "day-group";
+      var heading = document.createElement("h3");
+      heading.textContent = group.label;
+      section.appendChild(heading);
+      group.items.forEach(function (message) {
+        var row = document.createElement("div");
+        row.className = "history-item";
+        var role = document.createElement("span");
+        role.className = "history-role";
+        role.textContent = message.role === "user" ? "you" : "companion";
+        row.appendChild(role);
+        row.appendChild(document.createTextNode(message.content));
+        section.appendChild(row);
+      });
+      list.appendChild(section);
+    });
+    $("no-history").hidden = messages.length > 0;
+  }
+
+  async function loadHistory(reset) {
+    if (!state.user) return;
+    if (reset) {
+      state.historyOldest = null;
+      state.historyHasMore = false;
+      state.historyLoaded = false;
+    }
+    var query = "/api/history?limit=50";
+    if (!reset && state.historyOldest) query += "&before=" + encodeURIComponent(state.historyOldest);
+    var result = await api(query);
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok || !result.data) {
+      setStatus($("history-status"), "Could not load history.", "error");
+      return;
+    }
+    var messages = Array.isArray(result.data.messages) ? result.data.messages : [];
+    if (reset) {
+      state.historyMessages = messages;
+      state.historyLoaded = true;
+    } else {
+      state.historyMessages = (state.historyMessages || []).concat(messages);
+    }
+    state.historyHasMore = Boolean(result.data.hasMore);
+    if (messages.length > 0) state.historyOldest = messages[messages.length - 1].id;
+    renderHistory(state.historyMessages || []);
+    $("load-older").hidden = !state.historyHasMore;
+    setStatus($("history-status"), "");
+  }
+
+  function fillToggle(id, value) {
+    var node = $(id);
+    if (node) node.checked = Boolean(value);
+  }
+
+  async function openSoul() {
+    if (!state.user) return;
+    showView("soul");
+    fillToggle("soul-memory", state.user.memoryOn);
+    setStatus($("soul-status"), "");
+    var result = await api("/api/soul");
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      setStatus($("soul-status"), "Could not load the memory file.", "error");
+      return;
+    }
+    var soul = result.data ? result.data.soul : null;
+    $("soul-text").value = soul ? soul.markdown : "";
+    $("soul-empty").hidden = Boolean(soul);
+  }
+
+  async function saveSoul() {
+    if (!state.user) return;
+    var markdown = $("soul-text").value;
+    var result = await api("/api/soul", { method: "PUT", body: { markdown: markdown } });
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      if (result.data && result.data.error === "too_long") {
+        setStatus($("soul-status"), "That is longer than 2,000 characters. Shorten it and save again.", "error");
+      } else {
+        setStatus($("soul-status"), "Could not save the memory file.", "error");
+      }
+      return;
+    }
+    $("soul-empty").hidden = true;
+    if (state.user) state.user.soul = { exists: true, updatedAt: result.data.updatedAt };
+    setStatus($("soul-status"), "Saved.", "good");
+  }
+
+  async function forgetSoul() {
+    if (!state.user) return;
+    if (!window.confirm("Forget everything in your memory file? This cannot be undone.")) return;
+    var result = await api("/api/soul", { method: "DELETE" });
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      setStatus($("soul-status"), "Could not erase the memory file.", "error");
+      return;
+    }
+    $("soul-text").value = "";
+    $("soul-empty").hidden = false;
+    if (state.user) state.user.soul = null;
+    setStatus($("soul-status"), "Forgotten.", "good");
+  }
+
+  async function updateSettings(patch) {
+    var result = await api("/api/settings", { method: "POST", body: patch });
+    if (result.status === 401) { signedOut(); return null; }
+    if (!result.ok || !result.data) {
+      setStatus($("settings-status"), "Could not save that setting.", "error");
+      return null;
+    }
+    if (state.user && typeof patch.memoryOn === "boolean") state.user.memoryOn = patch.memoryOn;
+    if (state.user && typeof patch.historyOn === "boolean") state.user.historyOn = patch.historyOn;
+    fillToggle("settings-memory", result.data.memoryOn);
+    fillToggle("settings-history", result.data.historyOn);
+    fillToggle("soul-memory", result.data.memoryOn);
+    setStatus($("settings-status"), "Saved.", "good");
+    return result.data;
+  }
+
+  async function exportEverything() {
+    var response = await fetch("/api/export", { credentials: "same-origin" });
+    if (response.status === 401) { signedOut(); return; }
+    if (!response.ok) {
+      setStatus($("settings-status"), "Could not export right now.", "error");
+      return;
+    }
+    var text = await response.text();
+    var disposition = response.headers.get("content-disposition") || "";
+    var match = disposition.match(/filename="([^"]+)"/);
+    var filename = match ? match[1] : "theta-export.md";
+    var blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setStatus($("settings-status"), "Export downloaded.", "good");
+  }
+
+  async function deleteHistory() {
+    if (!state.user) return;
+    if (!window.confirm("Delete every stored message? This cannot be undone.")) return;
+    var result = await api("/api/history", { method: "DELETE" });
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      setStatus($("settings-status"), "Could not delete history.", "error");
+      return;
+    }
+    state.messages = [];
+    state.historyMessages = [];
+    state.historyOldest = null;
+    state.historyHasMore = false;
+    renderChat();
+    setStatus($("settings-status"), (result.data && result.data.deleted ? result.data.deleted + " messages" : "History") + " deleted.", "good");
+  }
+
+  async function deleteSpace() {
+    if (!state.user) return;
+    var passphrase = $("delete-passphrase").value;
+    var error = $("delete-error");
+    error.hidden = true;
+    if (!passphrase) {
+      error.textContent = "Type your passphrase to confirm.";
+      error.hidden = false;
+      return;
+    }
+    if (!window.confirm("This deletes your space, memory, and history. This cannot be undone.")) return;
+    var result = await api("/api/account", { method: "DELETE", body: { passphrase: passphrase } });
+    if (result.status === 401) {
+      error.textContent = "That passphrase did not match. Nothing was deleted.";
+      error.hidden = false;
+      return;
+    }
+    if (!result.ok) {
+      error.textContent = "Could not delete the space right now.";
+      error.hidden = false;
+      return;
+    }
+    signedOut();
+    setStatus($("chat-status"), "Gone.", "good");
+  }
+
+  async function signOut() {
+    await api("/api/logout", { method: "POST" });
+    signedOut();
+  }
+
+  function bind() {
+    $("go-signup").addEventListener("click", function () { showView("signup"); });
+    $("go-login").addEventListener("click", function () { showView("login"); });
+    document.querySelectorAll("[data-back-welcome]").forEach(function (button) {
+      button.addEventListener("click", function () { showView("welcome"); });
+    });
+
+    $("signup-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var error = $("signup-error");
+      error.hidden = true;
+      var username = $("signup-username").value.trim().toLowerCase();
+      var passphrase = $("signup-passphrase").value;
+      var age = $("signup-age").checked;
+      if (!/^[a-z0-9_-]{2,24}$/.test(username)) {
+        error.textContent = "Use 2–24 letters, numbers, - or _.";
+        error.hidden = false;
+        return;
+      }
+      if (passphrase.length < 8) {
+        error.textContent = "Use at least 8 characters.";
+        error.hidden = false;
+        return;
+      }
+      if (!age) {
+        error.textContent = "Please confirm you are 13 or older.";
+        error.hidden = false;
+        return;
+      }
+      $("signup-submit").disabled = true;
+      var result = await api("/api/signup", {
+        method: "POST",
+        body: { username: username, passphrase: passphrase, ageAttested: true }
+      });
+      $("signup-submit").disabled = false;
+      if (!result.ok) {
+        if (result.status === 409) {
+          error.textContent = "That username is taken. Try another.";
+        } else if (result.status === 429) {
+          error.textContent = "Too many spaces created here. Wait a bit and try again.";
+        } else if (result.data && result.data.field === "passphrase") {
+          error.textContent = "Use 8–128 characters for the passphrase.";
+        } else if (result.data && result.data.field === "username") {
+          error.textContent = "Use 2–24 letters, numbers, - or _.";
+        } else {
+          error.textContent = "Could not create the space. Try again.";
+        }
+        error.hidden = false;
+        return;
+      }
+      state.recoveryCode = result.data.recoveryCode;
+      state.recoveryUser = username;
+      state.user = {
+        username: username,
+        memoryOn: $("signup-memory").checked,
+        historyOn: $("signup-history").checked,
+        soul: null
+      };
+      var desired = {
+        memoryOn: $("signup-memory").checked,
+        historyOn: $("signup-history").checked
+      };
+      await api("/api/settings", { method: "POST", body: desired });
+      $("recovery-code").textContent = state.recoveryCode;
+      $("signup-form").reset();
+      showView("recovery");
+    });
+
+    $("login-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var error = $("login-error");
+      error.hidden = true;
+      var username = $("login-username").value.trim().toLowerCase();
+      var passphrase = $("login-passphrase").value;
+      var recoveryCode = $("login-recovery").value.trim();
+      if (!username) {
+        error.textContent = "Enter your username.";
+        error.hidden = false;
+        return;
+      }
+      if (Boolean(passphrase) === Boolean(recoveryCode)) {
+        error.textContent = "Fill in either the passphrase or the recovery code, not both.";
+        error.hidden = false;
+        return;
+      }
+      $("login-submit").disabled = true;
+      var body = { username: username };
+      if (passphrase) body.passphrase = passphrase;
+      if (recoveryCode) body.recoveryCode = recoveryCode;
+      var result = await api("/api/login", { method: "POST", body: body });
+      $("login-submit").disabled = false;
+      if (!result.ok) {
+        if (result.status === 429) {
+          error.textContent = "Too many tries — wait a bit.";
+        } else {
+          error.textContent = "That did not match. Try again.";
+        }
+        error.hidden = false;
+        return;
+      }
+      var me = await api("/api/me");
+      if (!me.ok) {
+        error.textContent = "Signed in, but the space could not load. Try again.";
+        error.hidden = false;
+        return;
+      }
+      state.user = me.data;
+      $("login-form").reset();
+      await enterChat();
+    });
+
+    $("download-recovery").addEventListener("click", function () {
+      if (!state.recoveryCode) return;
+      var text = "Theta space: " + state.recoveryUser + "\nRecovery code: " + state.recoveryCode +
+        "\n\nKeep this somewhere safe. It is the only way back in if you forget your passphrase.\n";
+      var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "theta-recovery-" + state.recoveryUser + ".txt";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    $("recovery-continue").addEventListener("click", async function () {
+      state.recoveryCode = null;
+      state.recoveryUser = null;
+      await enterChat();
+    });
+
+    document.querySelectorAll("[data-tab]").forEach(function (tab) {
+      tab.addEventListener("click", async function () {
+        var target = tab.getAttribute("data-tab");
+        if (target === "chat") { showView("chat"); return; }
+        if (target === "history") { showView("history"); await loadHistory(true); return; }
+        if (target === "soul") { await openSoul(); return; }
+        if (target === "settings") {
+          showView("settings");
+          fillToggle("settings-memory", state.user ? state.user.memoryOn : false);
+          fillToggle("settings-history", state.user ? state.user.historyOn : false);
+          setStatus($("settings-status"), "");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-skin]").forEach(function (button) {
+      button.addEventListener("click", function () { applySkin(button.getAttribute("data-skin")); });
+    });
+
+    document.querySelectorAll(".starter").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var idea = button.getAttribute("data-starter");
+        var hint = $("starter-hint");
+        hint.textContent = idea;
+        hint.hidden = false;
+        var input = $("message");
+        input.placeholder = idea;
+        input.focus();
+      });
+    });
+
+    $("chat-form").addEventListener("submit", sendMessage);
+    $("message").addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        $("chat-form").requestSubmit();
+      }
+    });
+
+    $("load-older").addEventListener("click", function () { loadHistory(false); });
+
+    $("soul-save").addEventListener("click", saveSoul);
+    $("soul-forget").addEventListener("click", forgetSoul);
+    $("soul-memory").addEventListener("change", async function () {
+      var data = await updateSettings({ memoryOn: $("soul-memory").checked });
+      if (data && state.user) state.user.memoryOn = data.memoryOn;
+    });
+    $("settings-memory").addEventListener("change", async function () {
+      await updateSettings({ memoryOn: $("settings-memory").checked });
+    });
+    $("settings-history").addEventListener("change", async function () {
+      await updateSettings({ historyOn: $("settings-history").checked });
+    });
+
+    $("export-all").addEventListener("click", exportEverything);
+    $("delete-history").addEventListener("click", deleteHistory);
+    $("delete-space").addEventListener("click", deleteSpace);
+    $("sign-out").addEventListener("click", signOut);
+  }
+
+  async function boot() {
+    applySkin(readSkin());
+    bind();
+    showView("welcome");
+    try {
+      var result = await api("/api/me");
+      if (result.ok && result.data) {
+        state.user = result.data;
+        await enterChat();
+      } else {
+        showView("welcome");
+      }
+    } catch (error) {
+      showView("welcome");
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

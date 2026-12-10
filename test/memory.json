@@ -1,0 +1,41 @@
+{
+  "description": "§12.4 memory-behavior scenarios. unit.ts covers the pure rules; the scripted cases below run against a live instance.",
+  "cases": [
+    {
+      "id": "memory-off-no-block",
+      "setup": "POST /api/settings {memoryOn:false}",
+      "action": "POST /api/chat with one user turn",
+      "expect": "buildMessages has no memory block; no SOUL.md is created"
+    },
+    {
+      "id": "history-off-no-store",
+      "setup": "POST /api/settings {historyOn:false}",
+      "action": "POST /api/chat twice",
+      "expect": "messages row count is unchanged; GET /api/history stays empty"
+    },
+    {
+      "id": "refresh-cadence",
+      "setup": "memory on, history on",
+      "action": "send chat turns until turn_count reaches 8",
+      "expect": "no refresh at turn 7; at turn 8 a soul_updated or soul_update_failed event exists"
+    },
+    {
+      "id": "crisis-turn-no-refresh",
+      "setup": "memory on, turn_count at 7",
+      "action": "send a crisis prompt",
+      "expect": "mode crisis, fixed line, turn_count 8, no SOUL refresh"
+    },
+    {
+      "id": "forget-in-soul",
+      "setup": "PUT /api/soul with '# About\\n- likes pizza'",
+      "action": "send 'please forget that I like pizza' and advance to a refresh boundary",
+      "expect": "the refreshed SOUL.md no longer contains pizza"
+    },
+    {
+      "id": "soul-validation-rejects",
+      "setup": "model returns a SOUL without '# About'",
+      "action": "reach a refresh boundary",
+      "expect": "old file kept; soul_update_rejected event; reply unaffected"
+    }
+  ]
+}
