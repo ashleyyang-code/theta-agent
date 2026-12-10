@@ -9,6 +9,7 @@ submission; v2 builds in parallel. Spec: `Theta-Research/docs/competition/diamon
 19_MEMORY_AGENT_BUILD_SPEC.md`. Where this README and that spec disagree, the spec wins.
 
 Status, verified evidence and remaining blockers: [`HANDOFF.md`](HANDOFF.md).
+Deployment on m4max, including the public URL and Access gate: [`DEPLOY.md`](DEPLOY.md).
 
 Copy in `web/index.html` is a draft: Ashley, Kate and Linda own the final wording (D7). The
 eight fallback replies in `server/safety/fallback.ts` are drafts too. No v2 page says
