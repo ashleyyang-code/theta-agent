@@ -140,11 +140,16 @@ export type IngestResult = { ok: true; text: string } | { ok: false; reason: str
 
 // The confined app cannot run pandoc/ffmpeg/whisper, so converted formats go to
 // the loopback ingest helper and the model only ever sees its text.
+// Loopback is reachable by anything on this host, so the helper wants proof of who
+// is calling. The token comes from the same root-owned model.env as the model key:
+// one place to rotate, and it never reaches the browser.
 export async function ingestText(name: string, kind: AttachmentKind, body: string): Promise<IngestResult> {
+  const token = (process.env.INGEST_TOKEN ?? "").trim();
+  if (token.length < 32) return { ok: false, reason: "ingest_unconfigured" };
   try {
     const response = await fetch(INGEST_URL, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ name, kind, dataBase64: body }),
       signal: AbortSignal.timeout(900_000),
     });
