@@ -237,6 +237,10 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; font-size: .74rem; color: var(--muted); }
   .chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: .9rem; line-height: 1; padding: 0; }
+  .chip .chip-text { font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, inherit); }
+  .extract { margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(127,127,127,.06); color: var(--muted); font-size: .76rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
+  .history-item details { margin-top: 4px; }
+  .history-item summary { cursor: pointer; color: var(--muted); font-size: .72rem; }
   .conv-row select { flex: 1; min-width: 0; }
   .diary-entry { margin: 0 0 14px; }
   .diary-entry p { margin: 0; white-space: pre-wrap; }
@@ -625,6 +629,7 @@
     conversations: [],
     conversationId: null,
     pending: [],
+    extractOpen: {},
     diary: [],
     sending: false,
     skin: "starry",
@@ -757,6 +762,19 @@
       bubble.className = "msg msg--" + message.role;
       if (message.mode) bubble.setAttribute("data-mode", message.mode);
       bubble.textContent = message.text;
+      (message.attachments || []).forEach(function (file) {
+        var details = document.createElement("details");
+        var summary = document.createElement("summary");
+        summary.textContent = file.name + " \u00b7 " + file.kind + (file.text ? " \u2014 extracted text" : "");
+        details.appendChild(summary);
+        if (file.text) {
+          var pre = document.createElement("pre");
+          pre.className = "extract";
+          pre.textContent = file.text;
+          details.appendChild(pre);
+        }
+        bubble.appendChild(details);
+      });
       log.appendChild(bubble);
     });
     var empty = $("chat-empty");
@@ -782,7 +800,8 @@
     if (result.status === 401) { signedOut(); return; }
     if (result.ok && result.data && Array.isArray(result.data.messages)) {
       state.messages = result.data.messages.slice().reverse().map(function (message) {
-        return { role: message.role, text: message.content, id: message.id, createdAt: message.createdAt };
+        return { role: message.role, text: message.content, id: message.id, createdAt: message.createdAt,
+          attachments: message.attachments || [] };
       });
     } else {
       state.messages = [];
@@ -872,6 +891,24 @@
       });
       chip.appendChild(remove);
       box.appendChild(chip);
+      if (item.text) {
+        var toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "chip-text";
+        toggle.textContent = state.extractOpen[item.id] ? "hide text" : "text";
+        toggle.setAttribute("aria-expanded", state.extractOpen[item.id] ? "true" : "false");
+        toggle.addEventListener("click", function () {
+          state.extractOpen[item.id] = !state.extractOpen[item.id];
+          renderChips();
+        });
+        chip.insertBefore(toggle, remove);
+      }
+      if (item.text && state.extractOpen[item.id]) {
+        var pre = document.createElement("pre");
+        pre.className = "extract";
+        pre.textContent = item.text;
+        box.appendChild(pre);
+      }
     });
   }
 
@@ -961,7 +998,13 @@
     $("send").textContent = "\u2026";
     setStatus($("chat-status"), "");
 
-    var optimistic = { role: "user", text: text };
+    // Hold the uploads until the request is away; the chips are the only place the
+    // attachment ids live, so clearing them first would send a message with none.
+    var sentFiles = state.pending;
+    var optimistic = { role: "user", text: text,
+      attachments: sentFiles.map(function (item) {
+        return { name: item.name, kind: item.kind, text: item.text || null };
+      }) };
     state.messages.push(optimistic);
     input.value = "";
     renderChat();
@@ -973,7 +1016,7 @@
 
     var payload = { turns: turns };
     if (state.conversationId) payload.conversationId = state.conversationId;
-    if (state.pending.length > 0) payload.attachmentIds = state.pending.map(function (item) { return item.id; });
+    if (sentFiles.length > 0) payload.attachmentIds = sentFiles.map(function (item) { return item.id; });
 
     try {
       var result = await api("/api/chat", { method: "POST", body: payload });
@@ -995,6 +1038,7 @@
       }
       if (typeof data.conversationId === "number") state.conversationId = data.conversationId;
       state.pending = [];
+      state.extractOpen = {};
       renderChips();
       state.messages.push({ role: "assistant", text: data.reply || "", mode: data.mode });
       renderChat();
@@ -1048,6 +1092,22 @@
         role.textContent = message.role === "user" ? "you" : "companion";
         row.appendChild(role);
         row.appendChild(document.createTextNode(message.content));
+        // What the model actually read from an upload. Collapsed by default: the
+        // transcript should not carry 20 000 characters of OCR on every scroll.
+        (message.attachments || []).forEach(function (file) {
+          var details = document.createElement("details");
+          var summary = document.createElement("summary");
+          var label = file.name + " \u00b7 " + file.kind;
+          summary.textContent = file.text ? label + " \u2014 extracted text" : label + " \u2014 no text";
+          details.appendChild(summary);
+          if (file.text) {
+            var pre = document.createElement("pre");
+            pre.className = "extract";
+            pre.textContent = file.text;
+            details.appendChild(pre);
+          }
+          row.appendChild(details);
+        });
         section.appendChild(row);
       });
       list.appendChild(section);

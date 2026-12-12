@@ -7,6 +7,7 @@ import {
   CONVERTED_KINDS,
   countAttachments,
   createAttachment,
+  getAttachmentText,
   ingestText,
   pruneStaleAttachments,
 } from "./attachments";
@@ -264,7 +265,8 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
     });
     recordEvent(session.user.username, "attachment_uploaded", { mode: verdict.kind });
     return json(200, {
-      attachment: { id: row.id, kind: row.kind, name: row.name, mime: row.mime, bytes: row.bytes },
+      attachment: { id: row.id, kind: row.kind, name: row.name, mime: row.mime, bytes: row.bytes,
+        text: row.extracted ?? null },
     });
   }
 
@@ -379,6 +381,18 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
       conversationId = value;
     }
     return json(200, listMessages(session.user.id, conversationId, before, limit));
+  }
+
+  // The extract is what the model read; the upload bytes are never served back.
+  const attachmentMatch = /^\/api\/attachments\/(\d+)$/.exec(path);
+  if (attachmentMatch && method === "GET") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const row = getAttachmentText(session.user.id, Number(attachmentMatch[1]));
+    if (!row) return json(404, { error: "not_found" });
+    return json(200, {
+      attachment: { id: row.id, name: row.name, kind: row.kind, bytes: row.bytes, text: row.extracted ?? null },
+    });
   }
 
   if (path === "/api/history" && method === "DELETE") {

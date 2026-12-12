@@ -113,6 +113,15 @@ export function classifyUpload(name: string, declaredMime: string, bytes: Uint8A
   return { ok: false, reason: "type" };
 }
 
+export interface AttachmentTextRow {
+  id: number;
+  message_id: number | null;
+  name: string;
+  kind: AttachmentKind;
+  bytes: number;
+  extracted: string | null;
+}
+
 export interface AttachmentRow {
   id: number;
   user_id: number;
@@ -169,6 +178,34 @@ export function createAttachment(
       input.extracted ?? null,
       new Date().toISOString(),
     ) as AttachmentRow;
+}
+
+// The extracted text is the only part of an upload a reader can usefully inspect
+// after the fact — the bytes are opaque, the extract is what the model saw.
+export function getAttachmentText(userId: number, id: number): AttachmentTextRow | null {
+  const row = db
+    .query("SELECT id, message_id, name, kind, bytes, extracted FROM attachments WHERE user_id = ? AND id = ?")
+    .get(userId, id) as AttachmentTextRow | null;
+  return row ?? null;
+}
+
+export function attachmentsByMessage(userId: number, messageIds: number[]): Map<number, AttachmentTextRow[]> {
+  const grouped = new Map<number, AttachmentTextRow[]>();
+  if (messageIds.length === 0) return grouped;
+  const placeholders = messageIds.map(() => "?").join(", ");
+  const rows = db
+    .query(
+      `SELECT id, message_id, name, kind, bytes, extracted FROM attachments
+       WHERE user_id = ? AND message_id IN (${placeholders}) ORDER BY id ASC`,
+    )
+    .all(userId, ...messageIds) as AttachmentTextRow[];
+  for (const row of rows) {
+    const key = row.message_id ?? 0;
+    const bucket = grouped.get(key);
+    if (bucket) bucket.push(row);
+    else grouped.set(key, [row]);
+  }
+  return grouped;
 }
 
 export function countAttachments(userId: number): number {

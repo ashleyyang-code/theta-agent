@@ -1,11 +1,26 @@
-import { listAttachmentMeta } from "./attachments";
+import { attachmentsByMessage, listAttachmentMeta } from "./attachments";
 import type { MessageRow, UserRow } from "./db";
 import { db } from "./db";
 import { listDiary } from "./diary";
 import { readSoulContents } from "./soul";
 
+export interface HistoryAttachment {
+  id: number;
+  name: string;
+  kind: string;
+  bytes: number;
+  text: string | null;
+}
+
 export interface HistoryPage {
-  messages: Array<{ id: number; role: "user" | "assistant"; content: string; createdAt: string; conversationId: number | null }>;
+  messages: Array<{
+    id: number;
+    role: "user" | "assistant";
+    content: string;
+    createdAt: string;
+    conversationId: number | null;
+    attachments: HistoryAttachment[];
+  }>;
   hasMore: boolean;
 }
 
@@ -32,13 +47,24 @@ export function listMessages(
     .all(...args, limit + 1) as MessageRow[];
 
   const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  // The extract travels with the message: what the model actually read from an
+  // upload is the part a reader can check, and it is otherwise invisible.
+  const texts = attachmentsByMessage(userId, page.map((row) => row.id));
   return {
-    messages: rows.slice(0, limit).map((row) => ({
+    messages: page.map((row) => ({
       id: row.id,
       role: row.role,
       content: row.content,
       createdAt: row.created_at,
       conversationId: row.conversation_id ?? null,
+      attachments: (texts.get(row.id) ?? []).map((file) => ({
+        id: file.id,
+        name: file.name,
+        kind: file.kind,
+        bytes: file.bytes,
+        text: file.extracted,
+      })),
     })),
     hasMore,
   };
