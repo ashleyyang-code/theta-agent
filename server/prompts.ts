@@ -3,9 +3,16 @@ export interface Turn {
   text: string;
 }
 
+// The local model takes images and PDFs directly, so a message body is either
+// plain text or a list of content parts.
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } }
+  | { type: "file"; file: { filename: string; file_data: string } };
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | ContentPart[];
 }
 
 export const PERSONA_PROMPT = `You are a quiet companion inside a private page for a teenager.
@@ -80,6 +87,43 @@ export function soulRefreshMessages(currentSoul: string, turns: Turn[]): ChatMes
     {
       role: "user",
       content: `Current SOUL.md:\n\n${currentSoul}\n\nConversation:\n${conversation}`,
+    },
+  ];
+}
+
+// The diary is append-per-day, never merged: today's entry grows, older days stay
+// as they were. Second person, plain prose, no headings and no lists.
+export const DIARY_PROMPT = `You keep a short diary for one person, at most 1200 characters.
+You are given today's date, the entry as it stands (possibly empty) and the
+conversation so far. Output the complete entry for today and nothing else — no
+commentary, no code fences, no headings.
+
+Rules:
+- Write to them as "you", in plain prose, two or three short sentences at most.
+- Describe what today held: what they said, what they did, how it felt.
+- Extend the existing entry with anything new; rewrite it when a detail changed.
+- Never invent details, never interpret, never give advice.
+- Never include crisis content (self-harm, abuse), secrets (passwords, addresses,
+  school names), or anything they asked to forget.
+- If today's conversation holds nothing worth keeping, output the current entry
+  unchanged, or nothing at all if it is still empty.`;
+
+export function documentBlock(name: string, text: string): ChatMessage {
+  return {
+    role: "system",
+    content: `Attached document "${name}". Read it and answer questions about it. Do not repeat its contents unless asked.\n\n--- ${name} ---\n${text}\n--- end ${name} ---`,
+  };
+}
+
+export function diaryMessages(day: string, currentEntry: string, turns: Turn[]): ChatMessage[] {
+  const conversation = turns
+    .map((turn) => `${turn.role === "user" ? "you" : "companion"}: ${turn.text}`)
+    .join("\n");
+  return [
+    { role: "system", content: DIARY_PROMPT },
+    {
+      role: "user",
+      content: `Date: ${day}\n\nCurrent entry for today:\n\n${currentEntry || "(empty)"}\n\nConversation:\n${conversation}`,
     },
   ];
 }

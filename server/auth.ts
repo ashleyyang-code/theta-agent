@@ -5,6 +5,7 @@ import { config } from "./config";
 import { db, type UserRow } from "./db";
 import { logMeta, recordEvent } from "./events";
 import { readSoulMeta } from "./soul";
+import { sendMail } from "./mail";
 
 export type ApiResult = {
   status: number;
@@ -13,6 +14,7 @@ export type ApiResult = {
 };
 
 const USERNAME = /^[a-z0-9_-]{2,24}$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+\.[^@\s]{2,}$/;
 const SESSION_TOKEN_COOKIE = "theta_session";
 const sessionMaxAge = config.sessionTtlDays * 24 * 60 * 60;
 
@@ -124,11 +126,15 @@ function noteLoginFailure(ip: string, username: string): void {
 
 export async function signup(body: Record<string, unknown>, ip: string, secure: boolean): Promise<ApiResult> {
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const passphrase = typeof body.passphrase === "string" ? body.passphrase : "";
   const ageAttested = body.ageAttested === true;
 
   if (!USERNAME.test(username)) {
     return { status: 400, body: { error: "invalid_request", field: "username" } };
+  }
+  if (email.length < 3 || email.length > 254 || !EMAIL.test(email)) {
+    return { status: 400, body: { error: "invalid_request", field: "email" } };
   }
   if (passphrase.length < 8 || passphrase.length > 128) {
     return { status: 400, body: { error: "invalid_request", field: "passphrase" } };
@@ -151,12 +157,13 @@ export async function signup(body: Record<string, unknown>, ip: string, secure: 
     const row = db
       .query(
         `INSERT INTO users
-           (username, pass_hash, recovery_hash, memory_on, history_on, turn_count, created_at, last_seen_at)
-         VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+           (username, email, email_verified, pass_hash, recovery_hash, memory_on, history_on, turn_count, created_at, last_seen_at)
+         VALUES (?, ?, 0, ?, ?, ?, ?, 0, ?, ?)
          RETURNING id`,
       )
       .get(
         username,
+        email,
         passHash,
         recoveryHash,
         config.defaultMemoryOn ? 1 : 0,
@@ -173,6 +180,9 @@ export async function signup(body: Record<string, unknown>, ip: string, secure: 
     };
   } catch (error) {
     if (error instanceof Error && /UNIQUE/i.test(error.message)) {
+      if (/users\.email|idx_users_email/i.test(error.message)) {
+        return { status: 409, body: { error: "email_taken" } };
+      }
       return { status: 409, body: { error: "username_taken" } };
     }
     throw error;
@@ -227,6 +237,7 @@ export function me(user: UserRow): ApiResult {
     status: 200,
     body: {
       username: user.username,
+      email: user.email,
       memoryOn: user.memory_on === 1,
       historyOn: user.history_on === 1,
       createdAt: user.created_at,
@@ -244,10 +255,117 @@ export async function deleteAccount(user: UserRow, passphrase: unknown, secure: 
 
   recordEvent(user.username, "account_deleted");
   db.transaction(() => {
+    // Every child row the account owns, in one place: D1/SQLite has no ON DELETE
+    // CASCADE here, so a missed table fails the delete outright.
+    db.query("DELETE FROM attachments WHERE user_id = ?").run(user.id);
     db.query("DELETE FROM messages WHERE user_id = ?").run(user.id);
+    db.query("DELETE FROM conversations WHERE user_id = ?").run(user.id);
+    db.query("DELETE FROM diary_entries WHERE user_id = ?").run(user.id);
+    db.query("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
     db.query("DELETE FROM sessions WHERE user_id = ?").run(user.id);
     db.query("DELETE FROM users WHERE id = ?").run(user.id);
   })();
   rmSync(join(config.dataDir, "souls", user.username), { recursive: true, force: true });
   return { status: 200, body: { ok: true }, headers: { "set-cookie": clearCookieHeader(secure) } };
+}
+
+// --- email-based passphrase reset -------------------------------------------
+// Enumeration-safe: the request endpoint always answers 200 with the same body,
+// whether or not the address belongs to a space. Tokens are 32 random bytes,
+// stored only as SHA-256, single-use, and expire after config.resetTtlMinutes.
+const resetHits = new Map<string, number[]>();
+
+function withinResetLimit(ip: string): boolean {
+  const now = Date.now();
+  const windowStart = now - 60 * 60_000;
+  const hits = (resetHits.get(ip) ?? []).filter((at) => at > windowStart);
+  if (hits.length >= 5) {
+    resetHits.set(ip, hits);
+    return false;
+  }
+  hits.push(now);
+  resetHits.set(ip, hits);
+  return true;
+}
+
+export async function requestPasswordReset(
+  body: Record<string, unknown>,
+  ip: string,
+): Promise<ApiResult> {
+  const reply: ApiResult = { status: 200, body: { ok: true } };
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  if (!withinResetLimit(ip)) return { status: 429, body: { error: "rate_limited" } };
+  if (email === "" && username === "") return reply;
+
+  const user = (
+    email !== ""
+      ? db.query("SELECT * FROM users WHERE email = ?").get(email)
+      : db.query("SELECT * FROM users WHERE username = ?").get(username)
+  ) as UserRow | null;
+  if (!user || !user.email) return reply;
+
+  const token = randomBytes(32).toString("hex");
+  const now = new Date();
+  const expires = new Date(now.getTime() + config.resetTtlMinutes * 60_000);
+  db.transaction(() => {
+    db.query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL").run(user.id);
+    db.query(
+      "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)",
+    ).run(sha256(token), user.id, now.toISOString(), expires.toISOString());
+  })();
+
+  const link = `${config.publicBaseUrl}/?reset=${token}`;
+  const sent = await sendMail(
+    user.email,
+    "Reset your Theta passphrase",
+    [
+      `Someone asked to reset the passphrase for the Theta space "${user.username}".`,
+      "",
+      `Open this link within ${config.resetTtlMinutes} minutes to choose a new passphrase:`,
+      "",
+      link,
+      "",
+      "If this wasn't you, ignore this message. Nothing has changed.",
+      "",
+    ].join("\n"),
+  );
+  recordEvent(user.username, "password_reset_requested");
+  logMeta(`password_reset_requested delivered=${sent.ok ? "yes" : "no"} detail=${sent.detail}`);
+  return reply;
+}
+
+export async function resetPassword(body: Record<string, unknown>): Promise<ApiResult> {
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  const passphrase = typeof body.passphrase === "string" ? body.passphrase : "";
+  if (!/^[0-9a-f]{64}$/.test(token)) {
+    return { status: 400, body: { error: "invalid_request", field: "token" } };
+  }
+  if (passphrase.length < 8 || passphrase.length > 128) {
+    return { status: 400, body: { error: "invalid_request", field: "passphrase" } };
+  }
+
+  const row = db
+    .query(
+      "SELECT r.token_hash, r.expires_at, r.used_at, u.id, u.username FROM password_resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ?",
+    )
+    .get(sha256(token)) as
+    | { token_hash: string; expires_at: string; used_at: string | null; id: number; username: string }
+    | null;
+  if (!row || row.used_at !== null || Date.parse(row.expires_at) <= Date.now()) {
+    return { status: 400, body: { error: "invalid_reset" } };
+  }
+
+  const passHash = await Bun.password.hash(passphrase, { algorithm: "argon2id" });
+  const now = new Date().toISOString();
+  db.transaction(() => {
+    const claimed = db
+      .query("UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL")
+      .run(now, row.token_hash) as { changes?: number };
+    if ((claimed.changes ?? 0) !== 1) throw new Error("reset token already used");
+    db.query("UPDATE users SET pass_hash = ? WHERE id = ?").run(passHash, row.id);
+    db.query("DELETE FROM sessions WHERE user_id = ?").run(row.id);
+  })();
+  recordEvent(row.username, "password_reset");
+  return { status: 200, body: { ok: true } };
 }
