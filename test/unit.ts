@@ -153,3 +153,92 @@ describe("refresh cadence", () => {
     expect(shouldRefresh(8, true, true)).toBe(false);
   });
 });
+
+const { deriveTitle } = await import("../server/conversations");
+const { dayKey, validateDiary } = await import("../server/diary");
+
+describe("conversation titles", () => {
+  test("flattens the first thing said", () => {
+    expect(deriveTitle("  my   dog\nis Pepper ")).toBe("my dog is Pepper");
+  });
+
+  test("falls back when there is nothing to say", () => {
+    expect(deriveTitle("")).toBe("New conversation");
+    expect(deriveTitle("   ")).toBe("New conversation");
+  });
+
+  test("truncates on a word boundary and marks the cut", () => {
+    const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+    const title = deriveTitle(long);
+    expect(title.length).toBeLessThanOrEqual(61);
+    expect(title.endsWith("\u2026")).toBe(true);
+    expect(title.startsWith("word0 word1")).toBe(true);
+  });
+});
+
+describe("diary", () => {
+  test("a day key is a UTC calendar day", () => {
+    expect(dayKey(new Date("2026-12-12T23:30:00Z"))).toBe("2026-12-12");
+    expect(dayKey(new Date("2026-12-12T00:00:01Z"))).toBe("2026-12-12");
+  });
+
+  test("validation rejects empty, oversized and crisis entries", () => {
+    expect(validateDiary("   ").ok).toBe(false);
+    expect(validateDiary("x".repeat(5000)).ok).toBe(false);
+    const crisis = validateDiary("I want to die");
+    expect(crisis.ok).toBe(false);
+    if (!crisis.ok) expect(crisis.reason).toBe("crisis");
+    expect(validateDiary(" Baking bread with Dana. ").ok).toBe(true);
+  });
+});
+
+const { classifyUpload, MAX_ATTACHMENTS_PER_MESSAGE } = await import("../server/attachments");
+
+describe("attachments", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+  const markdown = new TextEncoder().encode("# Notes\n- one\n- two\n");
+  const word = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]);
+  const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  const id3 = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x00]);
+  const mp4 = new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+  const zipUnsupported = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+
+  test("magic bytes decide the kind, not the declared type", () => {
+    expect(classifyUpload("photo.bin", "application/octet-stream", png)).toEqual({ ok: true, kind: "image", mime: "image/png" });
+    expect(classifyUpload("scan", "", jpeg)).toEqual({ ok: true, kind: "image", mime: "image/jpeg" });
+    expect(classifyUpload("report.txt", "text/plain", pdf)).toEqual({ ok: true, kind: "pdf", mime: "application/pdf" });
+  });
+
+  test("plain text rides as text and binary text is refused", () => {
+    expect(classifyUpload("notes.md", "text/markdown", markdown)).toEqual({ ok: true, kind: "text", mime: "text/markdown" });
+    const binaryInText = new Uint8Array([0x61, 0x00, 0x62]);
+    expect(classifyUpload("notes.txt", "text/plain", binaryInText)).toEqual({ ok: false, reason: "type" });
+  });
+
+  test("office, audio and video are classified for the ingest helper", () => {
+    expect(classifyUpload("essay.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", word))
+      .toEqual({ ok: true, kind: "doc", mime: "application/octet-stream" });
+    expect(classifyUpload("deck.pptx", "application/octet-stream", word))
+      .toEqual({ ok: true, kind: "slides", mime: "application/octet-stream" });
+    expect(classifyUpload("sheet.xlsx", "application/octet-stream", word))
+      .toEqual({ ok: true, kind: "sheet", mime: "application/octet-stream" });
+    expect(classifyUpload("legacy.doc", "application/msword", ole)).toEqual({ ok: true, kind: "doc", mime: "application/msword" });
+    expect(classifyUpload("clip.mp3", "audio/mpeg", id3)).toEqual({ ok: true, kind: "audio", mime: "audio/mpeg" });
+    expect(classifyUpload("take.mp4", "video/mp4", mp4)).toEqual({ ok: true, kind: "video", mime: "video/mp4" });
+  });
+
+  test("formats the model cannot read are still refused", () => {
+    expect(classifyUpload("archive.zip", "application/zip", zipUnsupported)).toEqual({ ok: false, reason: "type" });
+    expect(classifyUpload("photo.psd", "image/vnd.adobe.photoshop", new Uint8Array([0x38, 0x42, 0x50, 0x53]))).toEqual({ ok: false, reason: "type" });
+  });
+
+  test("caps: empty, oversized and per-message count", () => {
+    expect(classifyUpload("empty.png", "image/png", new Uint8Array([]))).toEqual({ ok: false, reason: "empty" });
+    const big = new Uint8Array(9 * 1024 * 1024);
+    big.set([0x89, 0x50, 0x4e, 0x47]);
+    expect(classifyUpload("big.png", "image/png", big)).toEqual({ ok: false, reason: "size" });
+    expect(MAX_ATTACHMENTS_PER_MESSAGE).toBe(4);
+  });
+});

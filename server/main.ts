@@ -1,13 +1,32 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  MAX_STORED_PER_USER,
+  MAX_UPLOAD_BYTES,
+  classifyUpload,
+  CONVERTED_KINDS,
+  countAttachments,
+  createAttachment,
+  getAttachmentText,
+  ingestText,
+  pruneStaleAttachments,
+} from "./attachments";
 import * as auth from "./auth";
 import { chat } from "./chat";
 import { assertConfig, config } from "./config";
+import {
+  createConversation,
+  deleteConversation,
+  findConversation,
+  listConversations,
+  renameConversation,
+} from "./conversations";
 import { db } from "./db";
+import { deleteDiary, listDiary, refreshDiary } from "./diary";
 import { isEventType, logMeta, recordEvent } from "./events";
 import { exportMarkdown, listMessages, wipeHistory } from "./history";
 import { modelIsUp } from "./model";
-import { deleteSoul, readSoul, writeUserSoul } from "./soul";
+import { deleteSoul, readSoul, refreshSoul, writeUserSoul } from "./soul";
 
 type ServerLike = { requestIP(req: Request): { address: string } | null };
 
@@ -97,7 +116,11 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
   }
   if (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE") {
     const contentType = req.headers.get("content-type")?.toLowerCase() ?? "";
-    if (!contentType.startsWith("application/json")) {
+    // JSON-only is the CSRF guard: a cross-origin form cannot send it. Uploads are
+    // the one multipart route, and they carry their own Origin/Sec-Fetch-Site check
+    // below because the general guard cannot cover them.
+    const isUpload = path === "/api/upload" && method === "POST" && contentType.startsWith("multipart/form-data");
+    if (!contentType.startsWith("application/json") && !isUpload) {
       return json(415, { error: "unsupported_media_type" });
     }
   }
@@ -135,6 +158,22 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
     return send(await auth.login(body, ip, secureCookie(req)));
   }
 
+  if (path === "/api/password/request" && method === "POST") {
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    return send(await auth.requestPasswordReset(body, ip));
+  }
+
+  if (path === "/api/password/reset" && method === "POST") {
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    return send(await auth.resetPassword(body));
+  }
+
   if (path === "/api/logout" && method === "POST") {
     const session = auth.getSession(req);
     if (!session) return json(401, { error: "unauthorized" });
@@ -166,6 +205,150 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
     }
   }
 
+  if (path === "/api/upload" && method === "POST") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const origin = req.headers.get("origin");
+    if ((origin !== null && origin !== config.publicBaseUrl) || req.headers.get("sec-fetch-site") === "cross-site") {
+      return json(403, { error: "forbidden" });
+    }
+    const declared = Number(req.headers.get("content-length") ?? 0);
+    if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES + 4096) {
+      recordEvent(session.user.username, "attachment_rejected", { mode: "size" });
+      return json(413, { error: "unsupported_file", reason: "size" });
+    }
+    if (countAttachments(session.user.id) >= MAX_STORED_PER_USER) {
+      pruneStaleAttachments(session.user.id);
+      if (countAttachments(session.user.id) >= MAX_STORED_PER_USER) {
+        recordEvent(session.user.username, "attachment_rejected", { mode: "count" });
+        return json(413, { error: "too_many_attachments" });
+      }
+    }
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return json(400, { error: "invalid_request", field: "file" });
+    }
+    const file = form.get("file");
+    if (!(file instanceof Blob)) return json(400, { error: "invalid_request", field: "file" });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const name = typeof (file as File).name === "string" && (file as File).name ? (file as File).name : "upload";
+    const verdict = classifyUpload(name, file.type || "", bytes);
+    if (!verdict.ok) {
+      recordEvent(session.user.username, "attachment_rejected", { mode: verdict.reason });
+      return json(400, { error: "unsupported_file", reason: verdict.reason });
+    }
+    // Text is stored as text; images and PDFs stay byte-exact as base64 so the
+    // model gets the file itself, not a re-encoding of it.
+    const body =
+      verdict.kind === "text" ? new TextDecoder().decode(bytes) : Buffer.from(bytes).toString("base64");
+    // Office documents, audio and video go through the loopback ingest helper: the
+    // app cannot exec a converter, and a file whose text cannot be extracted must
+    // be refused rather than attached where the model cannot read it.
+    let extracted: string | null = null;
+    if (CONVERTED_KINDS[verdict.kind]) {
+      const ingest = await ingestText(name, verdict.kind, body);
+      if (!ingest.ok) {
+        recordEvent(session.user.username, "attachment_rejected", { mode: `ingest:${ingest.reason}` });
+        return json(422, { error: "extraction_failed", reason: ingest.reason });
+      }
+      extracted = ingest.text;
+    }
+    const row = createAttachment(session.user.id, {
+      kind: verdict.kind,
+      name,
+      mime: verdict.mime,
+      bytes: bytes.length,
+      body,
+      extracted,
+    });
+    recordEvent(session.user.username, "attachment_uploaded", { mode: verdict.kind });
+    return json(200, {
+      attachment: { id: row.id, kind: row.kind, name: row.name, mime: row.mime, bytes: row.bytes,
+        text: row.extracted ?? null },
+    });
+  }
+
+  if (path === "/api/conversations" && method === "GET") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    return json(200, { conversations: listConversations(session.user.id) });
+  }
+
+  if (path === "/api/conversations" && method === "POST") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    if (body.title !== undefined && typeof body.title !== "string") {
+      return json(400, { error: "invalid_request", field: "title" });
+    }
+    const created = createConversation(session.user.id, typeof body.title === "string" ? body.title : undefined);
+    recordEvent(session.user.username, "conversation_created");
+    return json(200, {
+      conversation: { id: created.id, title: created.title, createdAt: created.created_at, lastAt: created.last_at, turns: 0 },
+    });
+  }
+
+  if (path === "/api/conversations" && method === "PATCH") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    if (typeof body.id !== "number" || !Number.isInteger(body.id)) {
+      return json(400, { error: "invalid_request", field: "id" });
+    }
+    if (typeof body.title !== "string" || body.title.trim() === "") {
+      return json(400, { error: "invalid_request", field: "title" });
+    }
+    if (!renameConversation(session.user.id, body.id, body.title)) {
+      return json(404, { error: "not_found" });
+    }
+    recordEvent(session.user.username, "conversation_renamed");
+    return json(200, { ok: true });
+  }
+
+  if (path === "/api/conversations" && method === "DELETE") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    if (typeof body.id !== "number" || !Number.isInteger(body.id)) {
+      return json(400, { error: "invalid_request", field: "id" });
+    }
+    if (!deleteConversation(session.user.id, body.id)) return json(404, { error: "not_found" });
+    recordEvent(session.user.username, "conversation_deleted");
+    return json(200, { ok: true });
+  }
+
+  if (path === "/api/diary" && method === "GET") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    return json(200, { entries: listDiary(session.user.id) });
+  }
+
+  if (path === "/api/diary" && method === "DELETE") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    if (body.day !== undefined && (typeof body.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.day))) {
+      return json(400, { error: "invalid_request", field: "day" });
+    }
+    const deleted = deleteDiary(session.user.id, typeof body.day === "string" ? body.day : undefined);
+    recordEvent(session.user.username, "diary_wiped");
+    return json(200, { ok: true, deleted });
+  }
+
   if (path === "/api/history" && method === "GET") {
     const session = auth.getSession(req);
     if (!session) return json(401, { error: "unauthorized" });
@@ -187,13 +370,45 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
       }
       limit = Math.min(value, 100);
     }
-    return json(200, listMessages(session.user.id, before, limit));
+    const conversationRaw = url.searchParams.get("conversation");
+    let conversationId: number | null = null;
+    if (conversationRaw !== null) {
+      const value = Number(conversationRaw);
+      if (!Number.isInteger(value) || value <= 0) {
+        return json(400, { error: "invalid_request", field: "conversation" });
+      }
+      if (!findConversation(session.user.id, value)) return json(404, { error: "not_found" });
+      conversationId = value;
+    }
+    return json(200, listMessages(session.user.id, conversationId, before, limit));
+  }
+
+  // The extract is what the model read; the upload bytes are never served back.
+  const attachmentMatch = /^\/api\/attachments\/(\d+)$/.exec(path);
+  if (attachmentMatch && method === "GET") {
+    const session = auth.getSession(req);
+    if (!session) return json(401, { error: "unauthorized" });
+    const row = getAttachmentText(session.user.id, Number(attachmentMatch[1]));
+    if (!row) return json(404, { error: "not_found" });
+    return json(200, {
+      attachment: { id: row.id, name: row.name, kind: row.kind, bytes: row.bytes, text: row.extracted ?? null },
+    });
   }
 
   if (path === "/api/history" && method === "DELETE") {
     const session = auth.getSession(req);
     if (!session) return json(401, { error: "unauthorized" });
-    const deleted = wipeHistory(session.user.id);
+    const parsed = await readJson(req);
+    if ("response" in parsed) return parsed.response;
+    const body = asRecord(parsed.value);
+    if (!body) return json(400, { error: "invalid_request", field: "body" });
+    if (body.conversationId !== undefined &&
+        (typeof body.conversationId !== "number" || !Number.isInteger(body.conversationId))) {
+      return json(400, { error: "invalid_request", field: "conversationId" });
+    }
+    const scope = typeof body.conversationId === "number" ? body.conversationId : null;
+    if (scope !== null && !findConversation(session.user.id, scope)) return json(404, { error: "not_found" });
+    const deleted = wipeHistory(session.user.id, scope);
     recordEvent(session.user.username, "history_wiped");
     return json(200, { ok: true, deleted });
   }
@@ -259,6 +474,20 @@ async function route(req: Request, server: ServerLike): Promise<Response> {
       historyOn,
       session.user.id,
     );
+    // Turning memory on takes effect now, not at the next turn boundary: if this
+    // space already stored exchanges, rebuild the file from them immediately.
+    // With nothing stored, the next message performs the first save.
+    if (memoryOn === 1 && session.user.memory_on === 0) {
+      const stored = listMessages(session.user.id, null, null, 40).messages;
+      const turns = stored.map((message) => ({ role: message.role, text: message.content })).reverse();
+      if (turns.length > 0) {
+        setTimeout(() => {
+          void refreshSoul(session.user.username, turns).then(() =>
+            refreshDiary(session.user.id, session.user.username, turns),
+          );
+        }, 0);
+      }
+    }
     return json(200, { ok: true, memoryOn: memoryOn === 1, historyOn: historyOn === 1 });
   }
 

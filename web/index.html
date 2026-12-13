@@ -231,6 +231,19 @@
 
   .history-list { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
   .day-group h3 { margin: 0 0 6px; color: var(--muted); font-size: .7rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+  .conv-row { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .attach-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+  .attach-row label.btn { cursor: pointer; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; font-size: .74rem; color: var(--muted); }
+  .chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: .9rem; line-height: 1; padding: 0; }
+  .chip .chip-text { font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, inherit); }
+  .extract { margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(127,127,127,.06); color: var(--muted); font-size: .76rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
+  .history-item details { margin-top: 4px; }
+  .history-item summary { cursor: pointer; color: var(--muted); font-size: .72rem; }
+  .conv-row select { flex: 1; min-width: 0; }
+  .diary-entry { margin: 0 0 14px; }
+  .diary-entry p { margin: 0; white-space: pre-wrap; }
   .history-item { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
   .history-item:last-child { border-bottom: 0; }
   .history-role { color: var(--muted); font-size: .7rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; margin-right: 6px; }
@@ -344,9 +357,11 @@
         <form id="signup-form" novalidate>
           <label for="signup-username">Username</label>
           <input id="signup-username" name="username" type="text" autocomplete="username" maxlength="24" placeholder="2–24 letters, numbers, - or _" required>
+          <label for="signup-email">Email</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
           <label for="signup-passphrase">Passphrase</label>
           <input id="signup-passphrase" name="passphrase" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required>
-          <p class="inline-note">No email, no phone. If you forget this, a recovery code is the only way back in.</p>
+          <p class="inline-note">We ask for an email so you can reset your passphrase. It is used only for that.</p>
           <div class="check-row">
             <input id="signup-age" name="ageAttested" type="checkbox" required>
             <label for="signup-age" style="margin:0">I am 13 or older.</label>
@@ -391,14 +406,45 @@
             <button class="btn" type="button" data-back-welcome>Back</button>
           </div>
         </form>
+        <p class="inline-note" style="margin-top:10px"><button class="link-btn" type="button" id="go-forgot">Forgot your passphrase?</button></p>
         <p class="shared-line">Saved to your space. Yours alone — unless someone else uses this computer.</p>
+      </section>
+
+      <section class="view" id="view-forgot" aria-labelledby="forgot-h" hidden>
+        <h2 id="forgot-h">Reset your passphrase</h2>
+        <form id="forgot-form" novalidate>
+          <label for="forgot-email">Email</label>
+          <input id="forgot-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+          <p class="inline-note">If a space uses this address, we send a reset link that works for 30 minutes.</p>
+          <p class="field-error" id="forgot-error" role="alert" hidden></p>
+          <p class="inline-note" id="forgot-sent" hidden>If that address belongs to a space, the link is on its way.</p>
+          <div class="form-foot">
+            <button class="btn btn--solid" type="submit" id="forgot-submit">Send link</button>
+            <button class="btn" type="button" data-back-welcome>Back</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-reset" aria-labelledby="reset-h" hidden>
+        <h2 id="reset-h">Choose a new passphrase</h2>
+        <form id="reset-form" novalidate>
+          <label for="reset-passphrase">New passphrase</label>
+          <input id="reset-passphrase" name="passphrase" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required>
+          <label for="reset-confirm">Confirm new passphrase</label>
+          <input id="reset-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          <p class="field-error" id="reset-error" role="alert" hidden></p>
+          <div class="form-foot">
+            <button class="btn btn--solid" type="submit" id="reset-submit">Set passphrase</button>
+            <button class="btn" type="button" id="reset-cancel">Cancel</button>
+          </div>
+        </form>
       </section>
 
       <section class="view" id="view-recovery" aria-labelledby="recovery-h" hidden>
         <h2 id="recovery-h">Write this down.</h2>
         <p class="lede">Write this down. If you forget your passphrase, this code is the only way back in.</p>
         <code class="recovery-code" id="recovery-code"></code>
-        <p class="inline-note">If you forget both, this space cannot be recovered. That is the trade for asking no email.</p>
+        <p class="inline-note">Keep this code safe. It still works even if you lose access to the email on this space.</p>
         <div class="actions">
           <button class="btn" type="button" id="download-recovery">Download .txt</button>
           <button class="btn btn--solid" type="button" id="recovery-continue">Continue to my space</button>
@@ -409,6 +455,7 @@
         <div class="tabs" role="group" aria-label="Space sections">
           <button class="tab" type="button" data-tab="chat" aria-pressed="true">Talk</button>
           <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="diary" aria-pressed="false">Diary</button>
           <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
           <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
         </div>
@@ -417,6 +464,11 @@
           <span>Skin</span>
           <button class="skin" type="button" data-skin="starry" aria-pressed="true"><span class="skin-dot skin-dot--starry" aria-hidden="true"></span>Starry Desk</button>
           <button class="skin" type="button" data-skin="moss" aria-pressed="false"><span class="skin-dot skin-dot--moss" aria-hidden="true"></span>Moss Garden</button>
+        </div>
+        <div class="conv-row" role="group" aria-label="Conversations">
+          <label class="sr-only" for="conv-select">Conversation</label>
+          <select id="conv-select"></select>
+          <button class="btn" type="button" id="conv-new">New</button>
         </div>
         <div class="chat-log" id="chat-log" aria-live="polite" aria-relevant="additions"></div>
         <div class="chat-empty" id="chat-empty">Nothing here yet. You can start anywhere.</div>
@@ -431,6 +483,12 @@
           <p id="starter-hint" hidden></p>
         </div>
         <form class="composer" id="chat-form">
+          <div class="attach-row">
+            <label class="btn" for="attach-input">Attach</label>
+            <input id="attach-input" type="file" multiple hidden
+                   accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.md,.markdown,.txt,.csv,.json,.yml,.doc,.docx,.odt,.rtf,.pptx,.xlsx,.mp3,.m4a,.wav,.ogg,.flac,.mp4,.mov,.m4v,.webm">
+            <div class="chips" id="attach-chips"></div>
+          </div>
           <label class="sr-only" for="message">What do you want to say?</label>
           <textarea id="message" maxlength="1000" rows="2" placeholder="What do you want to say?"></textarea>
           <button class="btn btn--solid" type="submit" id="send">Send</button>
@@ -442,6 +500,7 @@
         <div class="tabs" role="group" aria-label="Space sections">
           <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
           <button class="tab" type="button" data-tab="history" aria-pressed="true">History</button>
+          <button class="tab" type="button" data-tab="diary" aria-pressed="false">Diary</button>
           <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
           <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
         </div>
@@ -458,6 +517,7 @@
         <div class="tabs" role="group" aria-label="Space sections">
           <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
           <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="diary" aria-pressed="false">Diary</button>
           <button class="tab" type="button" data-tab="soul" aria-pressed="true">Memory</button>
           <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
         </div>
@@ -479,10 +539,29 @@
         </div>
       </section>
 
+      <section class="view" id="view-diary" aria-labelledby="diary-h" hidden>
+        <div class="tabs" role="group" aria-label="Space sections">
+          <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
+          <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="diary" aria-pressed="true">Diary</button>
+          <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
+          <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
+        </div>
+        <h2 id="diary-h">Diary</h2>
+        <p class="inline-note">One entry a day, written from that day's conversation. Today's entry grows; older days stay as they were.</p>
+        <div class="history-list" id="diary-list"></div>
+        <p class="history-empty" id="no-diary">Nothing written yet.</p>
+        <p class="status" id="diary-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button class="btn btn--danger" type="button" id="diary-wipe">Erase the diary</button>
+        </div>
+      </section>
+
       <section class="view" id="view-settings" aria-labelledby="settings-h" hidden>
         <div class="tabs" role="group" aria-label="Space sections">
           <button class="tab" type="button" data-tab="chat" aria-pressed="false">Talk</button>
           <button class="tab" type="button" data-tab="history" aria-pressed="false">History</button>
+          <button class="tab" type="button" data-tab="diary" aria-pressed="false">Diary</button>
           <button class="tab" type="button" data-tab="soul" aria-pressed="false">Memory</button>
           <button class="tab" type="button" data-tab="settings" aria-pressed="true">Settings</button>
         </div>
@@ -547,16 +626,22 @@
   var state = {
     user: null,
     messages: [],
+    conversations: [],
+    conversationId: null,
+    pending: [],
+    extractOpen: {},
+    diary: [],
     sending: false,
     skin: "starry",
     recoveryCode: null,
     recoveryUser: null,
+    resetToken: null,
     historyHasMore: false,
     historyOldest: null,
     historyLoaded: false
   };
 
-  var views = ["welcome", "signup", "login", "recovery", "chat", "history", "soul", "settings"];
+  var views = ["welcome", "signup", "login", "forgot", "reset", "recovery", "chat", "history", "diary", "soul", "settings"];
 
   function $(id) { return document.getElementById(id); }
 
@@ -586,7 +671,7 @@
       var node = $("view-" + view);
       if (node) node.hidden = view !== name;
     });
-    var chat = name === "chat" || name === "history" || name === "soul" || name === "settings";
+    var chat = name === "chat" || name === "history" || name === "diary" || name === "soul" || name === "settings";
     if (chat) {
       document.querySelectorAll(".tab").forEach(function (tab) {
         tab.setAttribute("aria-pressed", String(tab.getAttribute("data-tab") === name));
@@ -603,6 +688,9 @@
     } else if (name === "history") {
       title.textContent = "History";
       sub.textContent = "Everything this space kept, newest first.";
+    } else if (name === "diary") {
+      title.textContent = "Diary";
+      sub.textContent = "One entry a day, newest first.";
     } else if (name === "soul") {
       title.textContent = "Memory";
       sub.textContent = "A short file you can read, edit, or erase.";
@@ -622,7 +710,9 @@
     var method = (opts.method || "GET").toUpperCase();
     var body = opts.body;
     if (method !== "GET" && method !== "HEAD" && body === undefined) body = "{}";
-    if (body !== undefined && typeof body !== "string") {
+    if (body instanceof FormData) {
+      // fetch writes the multipart boundary itself; setting the header breaks it.
+    } else if (body !== undefined && typeof body !== "string") {
       headers["content-type"] = "application/json";
       body = JSON.stringify(body);
     } else if (method !== "GET" && method !== "HEAD" && !headers["content-type"]) {
@@ -653,6 +743,10 @@
   function signedOut() {
     state.user = null;
     state.messages = [];
+    state.conversations = [];
+    state.conversationId = null;
+    state.pending = [];
+    state.diary = [];
     state.sending = false;
     state.historyLoaded = false;
     state.recoveryCode = null;
@@ -668,6 +762,19 @@
       bubble.className = "msg msg--" + message.role;
       if (message.mode) bubble.setAttribute("data-mode", message.mode);
       bubble.textContent = message.text;
+      (message.attachments || []).forEach(function (file) {
+        var details = document.createElement("details");
+        var summary = document.createElement("summary");
+        summary.textContent = file.name + " \u00b7 " + file.kind + (file.text ? " \u2014 extracted text" : "");
+        details.appendChild(summary);
+        if (file.text) {
+          var pre = document.createElement("pre");
+          pre.className = "extract";
+          pre.textContent = file.text;
+          details.appendChild(pre);
+        }
+        bubble.appendChild(details);
+      });
       log.appendChild(bubble);
     });
     var empty = $("chat-empty");
@@ -684,16 +791,17 @@
   }
 
   async function loadChatHistory() {
-    if (!state.user || !state.user.historyOn) {
+    if (!state.user || !state.user.historyOn || !state.conversationId) {
       state.messages = [];
       renderChat();
       return;
     }
-    var result = await api("/api/history?limit=12");
+    var result = await api("/api/history?limit=12&conversation=" + encodeURIComponent(state.conversationId));
     if (result.status === 401) { signedOut(); return; }
     if (result.ok && result.data && Array.isArray(result.data.messages)) {
       state.messages = result.data.messages.slice().reverse().map(function (message) {
-        return { role: message.role, text: message.content, id: message.id, createdAt: message.createdAt };
+        return { role: message.role, text: message.content, id: message.id, createdAt: message.createdAt,
+          attachments: message.attachments || [] };
       });
     } else {
       state.messages = [];
@@ -701,14 +809,181 @@
     renderChat();
   }
 
+  async function loadConversations() {
+    var result = await api("/api/conversations");
+    if (result.status === 401) { signedOut(); return; }
+    state.conversations = result.ok && result.data && Array.isArray(result.data.conversations)
+      ? result.data.conversations
+      : [];
+    if (!state.conversationId && state.conversations.length > 0) state.conversationId = state.conversations[0].id;
+    renderConversations();
+  }
+
+  function renderConversations() {
+    var select = $("conv-select");
+    if (!select) return;
+    select.textContent = "";
+    state.conversations.forEach(function (conversation) {
+      var option = document.createElement("option");
+      option.value = String(conversation.id);
+      option.textContent = conversation.title + (conversation.turns ? "" : " (empty)");
+      select.appendChild(option);
+    });
+    if (state.conversationId) select.value = String(state.conversationId);
+  }
+
+  async function newConversation() {
+    if (!state.user) return;
+    var result = await api("/api/conversations", { method: "POST", body: {} });
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok || !result.data || !result.data.conversation) {
+      setStatus($("chat-status"), "Could not start a new conversation.", "error");
+      return;
+    }
+    state.conversations.unshift(result.data.conversation);
+    state.conversationId = result.data.conversation.id;
+    state.messages = [];
+    renderConversations();
+    renderChat();
+    setStatus($("chat-status"), "");
+    var input = $("message");
+    if (input) input.focus();
+  }
+
+  async function switchConversation(id) {
+    if (!id) return;
+    state.conversationId = Number(id);
+    await loadChatHistory();
+    setStatus($("chat-status"), "");
+  }
+
   async function enterChat() {
     if (!state.user) { showView("welcome"); return; }
     showView("chat");
+    await loadConversations();
+    if (!state.conversationId) {
+      state.messages = [];
+      renderChat();
+      return;
+    }
     await loadChatHistory();
     if (state.messages.length === 0) {
       state.messages = [];
       renderChat();
     }
+  }
+
+  function renderChips() {
+    var box = $("attach-chips");
+    if (!box) return;
+    box.textContent = "";
+    state.pending.forEach(function (item) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.appendChild(document.createTextNode(item.name));
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove " + item.name);
+      remove.textContent = "\u00d7";
+      remove.addEventListener("click", function () {
+        state.pending = state.pending.filter(function (other) { return other.id !== item.id; });
+        renderChips();
+      });
+      chip.appendChild(remove);
+      box.appendChild(chip);
+      if (item.text) {
+        var toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "chip-text";
+        toggle.textContent = state.extractOpen[item.id] ? "hide text" : "text";
+        toggle.setAttribute("aria-expanded", state.extractOpen[item.id] ? "true" : "false");
+        toggle.addEventListener("click", function () {
+          state.extractOpen[item.id] = !state.extractOpen[item.id];
+          renderChips();
+        });
+        chip.insertBefore(toggle, remove);
+      }
+      if (item.text && state.extractOpen[item.id]) {
+        var pre = document.createElement("pre");
+        pre.className = "extract";
+        pre.textContent = item.text;
+        box.appendChild(pre);
+      }
+    });
+  }
+
+  async function uploadFiles(files) {
+    if (!state.user || !files || files.length === 0) return;
+    var room = 4 - state.pending.length;
+    if (room <= 0) {
+      setStatus($("chat-status"), "Four files at a time.", "error");
+      return;
+    }
+    var list = Array.prototype.slice.call(files, 0, room);
+    for (var i = 0; i < list.length; i += 1) {
+      var file = list[i];
+      var form = new FormData();
+      form.append("file", file, file.name);
+      var result = await api("/api/upload", { method: "POST", body: form });
+      if (result.status === 401) { signedOut(); return; }
+      if (!result.ok || !result.data || !result.data.attachment) {
+        var reason = result.data && result.data.reason;
+        setStatus(
+          $("chat-status"),
+          reason === "size"
+            ? file.name + " is too large."
+            : result.data && result.data.error === "extraction_failed"
+              ? file.name + " could not be read (" + reason + ")."
+              : file.name + " is not a file the model can read.",
+          "error"
+        );
+        continue;
+      }
+      state.pending.push(result.data.attachment);
+      renderChips();
+    }
+  }
+
+  async function openDiary() {
+    if (!state.user) return;
+    showView("diary");
+    setStatus($("diary-status"), "");
+    var result = await api("/api/diary");
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      setStatus($("diary-status"), "Could not load the diary.", "error");
+      return;
+    }
+    var entries = result.data && Array.isArray(result.data.entries) ? result.data.entries : [];
+    state.diary = entries;
+    var list = $("diary-list");
+    list.textContent = "";
+    entries.forEach(function (entry) {
+      var section = document.createElement("section");
+      section.className = "day-group diary-entry";
+      var heading = document.createElement("h3");
+      heading.textContent = dayLabel(entry.day + "T00:00:00Z");
+      var body = document.createElement("p");
+      body.textContent = entry.text;
+      section.appendChild(heading);
+      section.appendChild(body);
+      list.appendChild(section);
+    });
+    $("no-diary").hidden = entries.length > 0;
+  }
+
+  async function wipeDiary() {
+    if (!state.user) return;
+    var result = await api("/api/diary", { method: "DELETE", body: {} });
+    if (result.status === 401) { signedOut(); return; }
+    if (!result.ok) {
+      setStatus($("diary-status"), "Could not erase the diary.", "error");
+      return;
+    }
+    state.diary = [];
+    $("diary-list").textContent = "";
+    $("no-diary").hidden = false;
+    setStatus($("diary-status"), "Diary erased.", "good");
   }
 
   async function sendMessage(event) {
@@ -723,7 +998,13 @@
     $("send").textContent = "\u2026";
     setStatus($("chat-status"), "");
 
-    var optimistic = { role: "user", text: text };
+    // Hold the uploads until the request is away; the chips are the only place the
+    // attachment ids live, so clearing them first would send a message with none.
+    var sentFiles = state.pending;
+    var optimistic = { role: "user", text: text,
+      attachments: sentFiles.map(function (item) {
+        return { name: item.name, kind: item.kind, text: item.text || null };
+      }) };
     state.messages.push(optimistic);
     input.value = "";
     renderChat();
@@ -733,8 +1014,12 @@
       return { role: message.role, text: message.text };
     });
 
+    var payload = { turns: turns };
+    if (state.conversationId) payload.conversationId = state.conversationId;
+    if (sentFiles.length > 0) payload.attachmentIds = sentFiles.map(function (item) { return item.id; });
+
     try {
-      var result = await api("/api/chat", { method: "POST", body: { turns: turns } });
+      var result = await api("/api/chat", { method: "POST", body: payload });
       if (result.status === 401) { signedOut(); return; }
       if (!result.ok) {
         state.messages.pop();
@@ -751,9 +1036,14 @@
         setStatus($("chat-status"), data.reply || "One at a time. Try again in a moment.", null);
         return;
       }
+      if (typeof data.conversationId === "number") state.conversationId = data.conversationId;
+      state.pending = [];
+      state.extractOpen = {};
+      renderChips();
       state.messages.push({ role: "assistant", text: data.reply || "", mode: data.mode });
       renderChat();
       scrollChat();
+      await loadConversations();
       if (data.mode === "closed") {
         setStatus($("chat-status"), "The page is resting right now.", null);
       }
@@ -802,6 +1092,22 @@
         role.textContent = message.role === "user" ? "you" : "companion";
         row.appendChild(role);
         row.appendChild(document.createTextNode(message.content));
+        // What the model actually read from an upload. Collapsed by default: the
+        // transcript should not carry 20 000 characters of OCR on every scroll.
+        (message.attachments || []).forEach(function (file) {
+          var details = document.createElement("details");
+          var summary = document.createElement("summary");
+          var label = file.name + " \u00b7 " + file.kind;
+          summary.textContent = file.text ? label + " \u2014 extracted text" : label + " \u2014 no text";
+          details.appendChild(summary);
+          if (file.text) {
+            var pre = document.createElement("pre");
+            pre.className = "extract";
+            pre.textContent = file.text;
+            details.appendChild(pre);
+          }
+          row.appendChild(details);
+        });
         section.appendChild(row);
       });
       list.appendChild(section);
@@ -991,10 +1297,16 @@
       var error = $("signup-error");
       error.hidden = true;
       var username = $("signup-username").value.trim().toLowerCase();
+      var email = $("signup-email").value.trim().toLowerCase();
       var passphrase = $("signup-passphrase").value;
       var age = $("signup-age").checked;
       if (!/^[a-z0-9_-]{2,24}$/.test(username)) {
         error.textContent = "Use 2–24 letters, numbers, - or _.";
+        error.hidden = false;
+        return;
+      }
+      if (!/^[^@\s]+@[^@\s.]+\.[^@\s]{2,}$/.test(email)) {
+        error.textContent = "Enter an email address we can send a reset link to.";
         error.hidden = false;
         return;
       }
@@ -1011,14 +1323,18 @@
       $("signup-submit").disabled = true;
       var result = await api("/api/signup", {
         method: "POST",
-        body: { username: username, passphrase: passphrase, ageAttested: true }
+        body: { username: username, email: email, passphrase: passphrase, ageAttested: true }
       });
       $("signup-submit").disabled = false;
       if (!result.ok) {
-        if (result.status === 409) {
+        if (result.status === 409 && result.data && result.data.error === "email_taken") {
+          error.textContent = "That email already belongs to a space.";
+        } else if (result.status === 409) {
           error.textContent = "That username is taken. Try another.";
         } else if (result.status === 429) {
           error.textContent = "Too many spaces created here. Wait a bit and try again.";
+        } else if (result.data && result.data.field === "email") {
+          error.textContent = "Enter an email address we can send a reset link to.";
         } else if (result.data && result.data.field === "passphrase") {
           error.textContent = "Use 8–128 characters for the passphrase.";
         } else if (result.data && result.data.field === "username") {
@@ -1090,6 +1406,83 @@
       await enterChat();
     });
 
+    $("go-forgot").addEventListener("click", function () {
+      $("forgot-error").hidden = true;
+      $("forgot-sent").hidden = true;
+      showView("forgot");
+    });
+
+    $("forgot-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var error = $("forgot-error");
+      error.hidden = true;
+      $("forgot-sent").hidden = true;
+      var email = $("forgot-email").value.trim().toLowerCase();
+      if (!email) {
+        error.textContent = "Enter your email.";
+        error.hidden = false;
+        return;
+      }
+      $("forgot-submit").disabled = true;
+      var result = await api("/api/password/request", { method: "POST", body: { email: email } });
+      $("forgot-submit").disabled = false;
+      if (!result.ok) {
+        error.textContent = result.status === 429
+          ? "Too many reset requests — wait a bit."
+          : "Could not send the link. Try again.";
+        error.hidden = false;
+        return;
+      }
+      $("forgot-sent").hidden = false;
+    });
+
+    $("reset-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var error = $("reset-error");
+      error.hidden = true;
+      var passphrase = $("reset-passphrase").value;
+      var confirm = $("reset-confirm").value;
+      if (passphrase.length < 8) {
+        error.textContent = "Use at least 8 characters.";
+        error.hidden = false;
+        return;
+      }
+      if (passphrase !== confirm) {
+        error.textContent = "The two passphrases do not match.";
+        error.hidden = false;
+        return;
+      }
+      if (!state.resetToken) {
+        error.textContent = "Open the link from your email again.";
+        error.hidden = false;
+        return;
+      }
+      $("reset-submit").disabled = true;
+      var result = await api("/api/password/reset", {
+        method: "POST",
+        body: { token: state.resetToken, passphrase: passphrase }
+      });
+      $("reset-submit").disabled = false;
+      if (!result.ok) {
+        error.textContent = result.status === 429
+          ? "Too many tries — wait a bit."
+          : "That link is invalid or has expired. Request a new one.";
+        error.hidden = false;
+        return;
+      }
+      state.resetToken = null;
+      $("reset-form").reset();
+      showView("login");
+      var note = $("login-error");
+      note.textContent = "Passphrase updated. Sign in with the new one.";
+      note.hidden = false;
+    });
+
+    $("reset-cancel").addEventListener("click", function () {
+      state.resetToken = null;
+      showView("login");
+    });
+
     $("download-recovery").addEventListener("click", function () {
       if (!state.recoveryCode) return;
       var text = "Theta space: " + state.recoveryUser + "\nRecovery code: " + state.recoveryCode +
@@ -1116,6 +1509,7 @@
         var target = tab.getAttribute("data-tab");
         if (target === "chat") { showView("chat"); return; }
         if (target === "history") { showView("history"); await loadHistory(true); return; }
+        if (target === "diary") { await openDiary(); return; }
         if (target === "soul") { await openSoul(); return; }
         if (target === "settings") {
           showView("settings");
@@ -1151,6 +1545,13 @@
     });
 
     $("load-older").addEventListener("click", function () { loadHistory(false); });
+    $("attach-input").addEventListener("change", async function () {
+      await uploadFiles($("attach-input").files);
+      $("attach-input").value = "";
+    });
+    $("conv-select").addEventListener("change", function () { switchConversation($("conv-select").value); });
+    $("conv-new").addEventListener("click", newConversation);
+    $("diary-wipe").addEventListener("click", wipeDiary);
 
     $("soul-save").addEventListener("click", saveSoul);
     $("soul-forget").addEventListener("click", forgetSoul);
@@ -1174,6 +1575,13 @@
   async function boot() {
     applySkin(readSkin());
     bind();
+    var resetMatch = /[?&]reset=([0-9a-f]{64})/.exec(window.location.search);
+    if (resetMatch) {
+      state.resetToken = resetMatch[1];
+      window.history.replaceState(null, "", window.location.pathname);
+      showView("reset");
+      return;
+    }
     showView("welcome");
     try {
       var result = await api("/api/me");

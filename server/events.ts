@@ -15,10 +15,21 @@ export const EVENT_TYPES = [
   "soul_updated",
   "soul_update_failed",
   "soul_update_rejected",
+  "diary_written",
+  "diary_update_failed",
+  "diary_update_rejected",
+  "diary_wiped",
+  "conversation_created",
+  "conversation_renamed",
+  "conversation_deleted",
+  "attachment_uploaded",
+  "attachment_rejected",
   "history_wiped",
   "soul_wiped",
   "export",
   "account_deleted",
+  "password_reset_requested",
+  "password_reset",
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];

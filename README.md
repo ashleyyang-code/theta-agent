@@ -271,3 +271,32 @@ Record here what a person changed, reviewed, or rejected:
 | Date | Area | What a human did |
 |---|---|---|
 | 2026-12-09 | whole build | AI generated every file from `19_MEMORY_AGENT_BUILD_SPEC.md`; automated checks pass; no human review yet |
+
+## Conversations and diary (v2.1, 2026-12-12)
+
+A space can hold more than one conversation, and it keeps a diary.
+
+- `server/conversations.ts` — threads per space: `GET|POST|PATCH|DELETE /api/conversations`,
+  optional `conversationId` on `POST /api/chat`, `?conversation=` on `GET /api/history`.
+  The title of a thread is derived from its first message.
+- `server/diary.ts` — one entry per UTC calendar day (`GET|DELETE /api/diary`), written by the
+  model from the day's conversation, extended as the day goes on, validated for length and
+  crisis content before it is stored.
+- Memory stays **per space**, not per thread: `SOUL.md` merges and is rewritten, the diary
+  appends a day. Both ride the same refresh trigger, plus the first save on the turn after
+  memory is turned on.
+- Schema is `PRAGMA user_version = 3`; messages that predate threads are backfilled into one
+  `Earlier conversation` per space.
+
+Spec delta: `Theta-Research/docs/competition/diamond-2027/19_MEMORY_AGENT_BUILD_SPEC.md` §16.
+
+## Attachments (v2.2, 2026-12-12)
+
+`POST /api/upload` accepts one multipart file per call; `POST /api/chat` takes up to four
+`attachmentIds`. Images (PNG/JPEG/GIF/WebP) and PDFs are handed to the model as content parts
+— the local model reads both directly; markdown/plain text is injected as context. Office documents, audio and video go through the loopback ingest helper
+(`ai.ibetter.theta-ingest`, `127.0.0.1:8791`): pandoc for docx/odt/rtf/html/pptx/xlsx, textutil for
+legacy `.doc`, ffmpeg + whisper `large-v3-turbo` for audio, and ffmpeg + whisper + tesseract OCR
+for video. Only the extract reaches the model, and a file whose text cannot be extracted is
+refused with `422 extraction_failed`. `server/attachments.ts` owns classification
+(magic bytes, not the declared mime), caps and the content-part mapping.
